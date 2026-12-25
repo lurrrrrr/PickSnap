@@ -137,9 +137,17 @@ namespace ScreenLine
             undoButton.Tag = "quiet"; undoButton.Padding = new Thickness(0);
             undoOptions.Click += delegate
             {
-                var menu = new ContextMenu { FontFamily = LightTheme.UiFont };
-                var one = new MenuItem { Header = "撤销一条删除", IsEnabled = history.PendingCount > 0 }; one.Click += delegate { RunUndo(); }; menu.Items.Add(one);
-                var all = new MenuItem { Header = "撤销本批删除（" + history.PendingCount + " 条）", IsEnabled = history.PendingCount > 0 }; all.Click += delegate { RunUndo(true); }; menu.Items.Add(all);
+                var menu = new ContextMenu
+                {
+                    FontFamily = LightTheme.UiFont, FontSize = 12, Foreground = LightTheme.Brush("#283343"),
+                    HasDropShadow = false, SnapsToDevicePixels = true,
+                    Template = (ControlTemplate)XamlReader.Parse(LightTheme.Sheet(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ContextMenu'><Border Margin='8' Padding='4' Background='#FFFFFF' BorderBrush='#E0E4EA' BorderThickness='1' CornerRadius='10'><Border.Effect><DropShadowEffect Color='#26394C' BlurRadius='16' ShadowDepth='4' Opacity='0.18'/></Border.Effect><StackPanel IsItemsHost='True'/></Border></ControlTemplate>"))
+                };
+                TextOptions.SetTextFormattingMode(menu, TextFormattingMode.Display);
+                LightTheme.SoftwareRenderMenu(menu);
+                var itemStyle = (Style)XamlReader.Parse(LightTheme.Sheet(@"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='MenuItem'><Setter Property='Foreground' Value='#283343'/><Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'><Border x:Name='Row' Height='28' Padding='10,0' CornerRadius='6' Background='Transparent'><ContentPresenter ContentSource='Header' VerticalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#DFE6EE'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.45'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>"));
+                var one = new MenuItem { Header = "撤销一条删除", Style = itemStyle, IsEnabled = history.PendingCount > 0 }; one.Click += delegate { RunUndo(); }; menu.Items.Add(one);
+                var all = new MenuItem { Header = "撤销本批删除（" + history.PendingCount + " 条）", Style = itemStyle, IsEnabled = history.PendingCount > 0 }; all.Click += delegate { RunUndo(true); }; menu.Items.Add(all);
                 menu.PlacementTarget = undoOptions; menu.IsOpen = true;
             };
             redoButton.Click += delegate { try { int redone = history.Redo(); ShowFeedback("已重新删除 " + redone + " 条"); } catch (Exception error) { texts.Store.Log(error); ShowFeedback("重做未完成，请重试"); } UpdateHistory(); };
@@ -149,7 +157,7 @@ namespace ScreenLine
             close.Width = close.Height = 28; close.MinWidth = close.MinHeight = 0; close.VerticalAlignment = VerticalAlignment.Center; close.Padding = new Thickness(0); close.HorizontalAlignment = HorizontalAlignment.Right;
             AutomationProperties.SetName(close, "关闭文字"); Grid.SetColumn(close, 2); header.Children.Add(close); body.Children.Add(header);
 
-            var searchPanel = new Grid { Margin = new Thickness(20, 0, 30, 10) };
+            var searchPanel = new Grid { Margin = new Thickness(18, 0, 18, 10) };
             Search.BorderThickness = new Thickness(0); Search.Background = Brushes.Transparent; Search.Padding = new Thickness(13, 8, 13, 8);
             Search.VerticalContentAlignment = VerticalAlignment.Center; Search.FontSize = 13; Search.Foreground = LightTheme.Brush("#283343");
             AutomationProperties.SetName(Search, "搜索文字");
@@ -249,7 +257,27 @@ namespace ScreenLine
             DpiChanged += delegate { Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(Position)); };
             shelf.SizeChanged += ShelfMoved; shelf.LocationChanged += ShelfMoved; shelf.RopeHidden += Close;
             Deactivated += delegate { if (IsVisible) Close(); };
-            PreviewKeyDown += delegate(object sender, KeyEventArgs e) { if (!Search.IsKeyboardFocusWithin && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z) { RunUndo(); e.Handled = true; } else if (!Search.IsKeyboardFocusWithin && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y) { redoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); e.Handled = true; } else if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
+            PreviewKeyDown += async delegate(object sender, KeyEventArgs e)
+            {
+                if (e.Key == Key.Escape) { e.Handled = true; Close(); return; }
+                if (Search.IsKeyboardFocusWithin) return;
+                if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z) { RunUndo(); e.Handled = true; }
+                else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y) { redoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); e.Handled = true; }
+                else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.A) { SelectAll(); e.Handled = true; }
+                else if (e.Key == Key.Delete && DeleteSelectedButton.IsEnabled) { DeleteSelected(); e.Handled = true; }
+                else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C)
+                {
+                    var marked = List.Items.Cast<TextItem>().Where(item => item.IsMarked).Select(item => item.Content).ToArray();
+                    if (marked.Length == 0) return;
+                    e.Handled = true;
+                    try
+                    {
+                        var data = new DataObject(); data.SetText(string.Join(Environment.NewLine, marked), TextDataFormat.UnicodeText); data.SetData(ClipboardRules.OwnFormat, "1");
+                        await WindowsClipboard.Write(data); ShowFeedback(marked.Length == 1 ? "已复制" : "已复制 " + marked.Length + " 条");
+                    }
+                    catch (Exception error) { texts.Store.Log(error); ShowFeedback("复制未完成，请重试"); }
+                }
+            };
             texts.Changed += Refresh;
             Closed += delegate { closed = true; texts.Changed -= Refresh; shelf.SizeChanged -= ShelfMoved; shelf.LocationChanged -= ShelfMoved; shelf.RopeHidden -= Close; feedbackTimer.Stop(); orphanTimer.Stop(); };
             Refresh(); UpdateHistory();

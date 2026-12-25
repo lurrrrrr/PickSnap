@@ -131,7 +131,7 @@ namespace ScreenLine
             for (int i = 0; i < 3; i++)
             {
                 var frame = new Border { Width = 44, Height = 32, CornerRadius = new CornerRadius(4),
-                    Background = Brushes.White, BorderBrush = LightTheme.Brush("#DCE2EA"), BorderThickness = new Thickness(0.7), Padding = new Thickness(2) };
+                    Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#DCE2EA"), BorderThickness = new Thickness(0.7), Padding = new Thickness(2) };
                 var image = gallery.Items.Skip(i).FirstOrDefault() ?? gallery.Items.FirstOrDefault();
                 frame.Child = image == null ? (UIElement)new Border { Background = LightTheme.Brush("#DCE5F1"), CornerRadius = new CornerRadius(2) }
                     : new Image { Source = image.Image.Thumbnail, Stretch = Stretch.Uniform, ClipToBounds = true };

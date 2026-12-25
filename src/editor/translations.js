@@ -9,7 +9,7 @@ window.editorTranslations = {
   arrowTool:'箭头',blurTool:'整图模糊',brightnessTool:'亮度',contrastTool:'对比度',ellipseTool:'椭圆',
   unFlipX:'取消水平翻转',flipX:'水平翻转',unFlipY:'取消垂直翻转',flipY:'垂直翻转',hsvTool:'色相与饱和度',hue:'色相',brightness:'亮度',saturation:'饱和度',value:'明度',
   imageTool:'贴图',importing:'正在添加…',addImage:'+ 添加图片',uploadImage:'选择图片',fromGallery:'图片库',
-  lineTool:'直线',penTool:'画笔',polygonTool:'多边形',sides:'边数',rectangleTool:'矩形',cornerRadius:'圆角',
+  lineTool:'直线',penTool:'画笔',polygonTool:'三角形',sides:'边数',rectangleTool:'矩形',cornerRadius:'圆角',
   resizeWidthTitle:'宽度（像素）',resizeHeightTitle:'高度（像素）',toggleRatioLockTitle:'锁定宽高比',resetSize:'恢复原始尺寸',rotateTool:'旋转',
   textTool:'文字',textSpacings:'文字间距',textAlignment:'文字对齐',fontFamily:'字体',size:'字号',letterSpacing:'字间距',lineHeight:'行距',warmthTool:'色温',
   addWatermark:'+ 添加水印',addTextWatermark:'+ 添加文字水印',addWatermarkTitle:'选择水印类型',uploadWatermark:'选择水印图片',addWatermarkAsText:'文字水印',

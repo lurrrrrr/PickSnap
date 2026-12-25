@@ -438,10 +438,15 @@ namespace ScreenLine
 
         void Keys(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) { e.Handled = true; Close(); }
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (text.Visibility == Visibility.Visible) { text.Clear(); text.Visibility = Visibility.Collapsed; Surface.InvalidateVisual(); UpdateTools(); return; }
+                Close();
+            }
             else if (!text.IsKeyboardFocused && e.Key == Key.Enter) { e.Handled = true; Finish(); }
             else if (!text.IsKeyboardFocused && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z) { e.Handled = true; Undo(); }
-            else if (!text.IsKeyboardFocused && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y) { e.Handled = true; Redo(); }
+            else if (!text.IsKeyboardFocused && ((Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y) || (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.Z))) { e.Handled = true; Redo(); }
         }
     }
 }

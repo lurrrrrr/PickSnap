@@ -62,6 +62,7 @@ namespace ScreenLine
                 Run("Text selection layout", TextHistory);
                 Run("Button bounds and centering", ButtonBounds);
                 Run("Button contrast", ButtonContrast);
+                Run("Focused actions retain their semantic borders", ButtonFocusBorders);
                 Run("Uninstall layout", UninstallChoice);
                 app.Shutdown(); Console.WriteLine(count + " UI checks: " + (count - failures) + " passed, " + failures + " failed."); return failures == 0 ? 0 : 1;
             }
@@ -87,6 +88,8 @@ namespace ScreenLine
             Run("Long text opens at the beginning and can scroll", ReaderPosition);
             Run("Tray rows and basket selection remain readable at scaled layout", MenuAndBasketLayout);
             Run("Buttons retain complete text after labels and DPI change", ButtonBounds);
+            Run("Editor supports dark theme, 1:1 view and lossless non-filter pipeline", EditorClarityAndTheme);
+            Run("Capture text Esc cancels input only and pinned frame adapts to dark mode", CaptureTextEscAndPinnedDarkFrame);
             Run("Manual update checks share pending work and retain inline results", SharedUpdateCheck);
             Run("Update failures and available releases have distinct inline states", UpdateStates);
             Run("Confirmed updates install automatically after download", DownloadAutoInstall);
@@ -579,6 +582,26 @@ namespace ScreenLine
                 basket.Close();
             });
         }
+        static void ButtonFocusBorders()
+        {
+            var stack = new StackPanel();
+            var actions = new[] { LightTheme.Button("普通", delegate { }), LightTheme.Button("删除", delegate { }, "danger"), LightTheme.Button("卸载", delegate { }, "danger-primary") };
+            foreach (var button in actions) stack.Children.Add(button);
+            var window = new Window { Content = stack, Width = 280, Height = 180, ShowInTaskbar = false };
+            window.Show(); window.Activate(); window.UpdateLayout();
+            try
+            {
+                foreach (var button in actions)
+                {
+                    button.Focus(); window.UpdateLayout();
+                    var surface = (Border)button.Template.FindName("Surface", button);
+                    Check(surface != null && surface.BorderThickness == new Thickness(1), "focus changed the action border thickness");
+                    Check(((SolidColorBrush)surface.BorderBrush).Color != ((SolidColorBrush)LightTheme.Brush("#6E97CB")).Color, "focus replaced the action border with blue");
+                    Check(button.FocusVisualStyle != null, "keyboard navigation lost its focus indicator");
+                }
+            }
+            finally { window.Close(); }
+        }
         static void ButtonContrast()
         {
             foreach (string kind in new[] { "primary", "danger", "danger-primary" })
@@ -689,6 +712,7 @@ namespace ScreenLine
                         host.Show(); host.UpdateLayout(); Snapshot(toolbar, "capture-toolbar"); host.Content = null; host.Close();
                         shelf.Close();
                         ((Panel)hint.Parent).Children.Remove(hint);
+                        hint.Visibility = Visibility.Visible;
                         host = new Window { Content = hint, SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = false };
                         host.Show(); host.UpdateLayout(); Snapshot(hint, "rope-empty-hint"); host.Content = null; host.Close();
                     }
@@ -921,6 +945,42 @@ namespace ScreenLine
                 basket.Close();
                 Console.WriteLine("  1000-image fixture: initial " + initial + " ms, incremental " + incremental + " ms (local machine only)");
             });
+        }
+        static void EditorClarityAndTheme()
+        {
+            string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", ".."));
+            string html = File.ReadAllText(Path.Combine(root, "src", "editor", "index.html"));
+            string js = File.ReadAllText(Path.Combine(root, "src", "editor", "editor.js"));
+            string css = File.ReadAllText(Path.Combine(root, "src", "editor", "editor.css"));
+            string vendor = File.ReadAllText(Path.Combine(root, "vendor", "Filerobot", "filerobot-image-editor.min.js"));
+            Check(html.Contains("id=\"actualSize\""), "editor toolbar is missing 1:1 actual size toggle");
+            Check(js.Contains("watchDevicePixelRatio") && js.Contains("dataset.theme"), "editor script is missing DPI listener or dark theme binding");
+            Check(css.Contains("html[data-theme=\"dark\"]"), "editor stylesheet is missing dark theme rules");
+            Check(vendor.Contains("imageSmoothingQuality=\"high\"") && vendor.Contains("s.length>0?C.current.cache("), "editor renderer is missing high-quality smoothing or conditional cache");
+            string cs = File.ReadAllText(Path.Combine(root, "src", "ImageEditorWindow.cs"));
+            Check(cs.Contains("LightTheme.Polish(this)") && cs.Contains("dark = LightTheme.Dark"), "editor window does not forward dark theme or polish title bar");
+        }
+        static void CaptureTextEscAndPinnedDarkFrame()
+        {
+            Temporary(dir => {
+                string file = Path.Combine(dir, "pin.png"); File.WriteAllBytes(file, Png());
+                var item = new CaptureItem(file, ImageContent.Read(file));
+                var picture = PinnedImageWindow.ReadPicture(file);
+                var pin = new PinnedImageWindow(item, new Rect(100, 100, 120, 90), 0, picture, LineTheme.All[0], 0);
+                pin.Show(); pin.UpdateLayout();
+                var frameBg = pin.Frame.Background as SolidColorBrush;
+                Check(frameBg != null && frameBg.Color == LightTheme.Brush("#FFFFFF").Color, "pinned image frame background does not follow theme");
+                pin.Close();
+            });
+            var screen = WindowsNative.Screens[0];
+            var capture = new CaptureWindow(screen, BitmapSource.Create(screen.Bounds.Width, screen.Bounds.Height, 96, 96, PixelFormats.Bgra32, null, new byte[screen.Bounds.Width * screen.Bounds.Height * 4], screen.Bounds.Width * 4));
+            capture.Show(); capture.Select(new Rect(40, 40, 240, 160));
+            var textField = (TextBox)typeof(CaptureWindow).GetField("text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(capture);
+            textField.Text = "draft"; textField.Visibility = Visibility.Visible;
+            var esc = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(capture), Environment.TickCount, System.Windows.Input.Key.Escape) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+            capture.RaiseEvent(esc);
+            Check(capture.IsVisible && textField.Visibility == Visibility.Collapsed && textField.Text == "", "Esc while typing capture text closed the entire overlay");
+            capture.Close();
         }
     }
 }

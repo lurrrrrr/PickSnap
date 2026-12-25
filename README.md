@@ -52,7 +52,7 @@
 | 功能 | 用法 |
 | --- | --- |
 | 区域截图与标注 | 默认 `Ctrl+Alt+S`，支持矩形、圆形、箭头、画笔、文字与马赛克；Enter 完成，Esc 取消 |
-| 图片编辑 | 长按图片，或右键「编辑」；支持裁剪、旋转和标注；点击「完成」保存并自动复制，在本机处理 |
+| 图片编辑 | 长按图片，或右键「编辑」；支持裁剪、旋转、翻转与标注，提供 1:1 原始像素查看与深浅色同步，标注支持 `Ctrl+C`/`Ctrl+V`、`Delete`、`Ctrl+Z`；点击「完成」保存并自动复制，在本机处理 |
 | 显示／收起绳子 | 默认 `Ctrl+Alt+T`；也可把鼠标移到顶边，停留后展开 |
 | 自定义快捷键 | 修改后立即生效；组合冲突会提示，并保留原来的有效绑定 |
 | 两个收集开关 | 图片和文字独立开关；图片开关同时控制系统截图与复制的图片 |
@@ -65,7 +65,7 @@
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/lurrrrrr/PickSnap/releases/latest) 下载 `PickSnap-2.1.2-windows-x64.zip`，**先完整解压**。
+1. 从 [Releases](https://github.com/lurrrrrr/PickSnap/releases/latest) 下载 `PickSnap-2.1.3-windows-x64.zip`，**先完整解压**。
 2. 双击 `Install.cmd`。程序安装到 `%LOCALAPPDATA%\Programs\PickSnap`，创建桌面快捷方式并启动，不需要管理员权限。
 3. 截一张图，再把鼠标移到屏幕顶边；单击图片即可复制使用。
 

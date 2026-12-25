@@ -59,7 +59,7 @@ namespace ScreenLine
             IsHitTestVisible = false;
             Frame.Margin = new Thickness(12, 24, 12, 12);
             Frame.Padding = new Thickness(6);
-            Frame.Background = Brushes.White;
+            Frame.Background = LightTheme.Brush("#FFFFFF");
             Frame.BorderBrush = LightTheme.Brush("#DCE1E9");
             Frame.BorderThickness = new Thickness(1);
             Frame.CornerRadius = new CornerRadius(12);
@@ -116,6 +116,20 @@ namespace ScreenLine
             };
             Frame.LostMouseCapture += delegate { if (moving) { moving = false; LiftPin(false); Position(); } };
             PreviewMouseWheel += ResizePicture;
+            PreviewKeyDown += async delegate(object sender, KeyEventArgs e)
+            {
+                if (e.Key == Key.Escape) { e.Handled = true; ReturnToRope(); }
+                else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C && bitmap != null)
+                {
+                    e.Handled = true;
+                    try
+                    {
+                        var data = new DataObject(); data.SetImage(bitmap); data.SetData(ClipboardRules.OwnFormat, "1");
+                        await WindowsClipboard.Write(data);
+                    }
+                    catch { }
+                }
+            };
             SourceInitialized += delegate
             {
                 handle = new WindowInteropHelper(this).Handle;

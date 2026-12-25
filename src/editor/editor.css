@@ -1,71 +1,122 @@
-:root{font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#343d49;background:#f0f1f3;font-synthesis:none}
+:root{font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#283343;background:#eff2f6;font-synthesis:none}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}[hidden]{display:none!important}
-body{display:grid;grid-template-rows:50px minmax(0,1fr)}
-body[data-operation="true"]{grid-template-rows:50px 42px minmax(0,1fr)}
-.tool-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;border-bottom:1px solid #e1e4e8;background:#fff;z-index:4}
-.tool-navigation span{font-size:12px;font-weight:600;color:#536172}
-.tool-navigation button{display:flex;align-items:center;justify-content:center;gap:3px;height:28px;padding:0 12px;border:0;border-radius:6px;font:12px "Segoe UI","Microsoft YaHei",sans-serif;cursor:pointer}
-.tool-navigation button:first-child{padding-left:4px;color:#59616c;background:transparent}
-.tool-navigation button:first-child:hover{color:#26313e;background:#f0f2f5}
-.tool-navigation svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body{display:grid;grid-template-rows:52px auto minmax(0,1fr)}
 .icon-definitions{position:absolute;width:0;height:0;overflow:hidden}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;background:#fff;border-bottom:1px solid #e1e4e8;z-index:5}
-.history,.tools,.actions{display:flex;align-items:center;gap:3px}.history{padding-right:10px;border-right:1px solid #e5e7eb}.tools{position:relative;gap:4px}.actions{gap:7px}
-header button{border:0;border-radius:6px;background:transparent;color:#59616c;font:12px "Segoe UI","Microsoft YaHei",sans-serif;cursor:pointer}
-.icon-button{height:32px;min-width:32px;display:flex;align-items:center;justify-content:center;padding:6px}
-header button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.with-chevron{gap:1px}.with-chevron svg.chevron{width:11px;height:11px}
-header button:hover{background:#f0f2f5;color:#26313e}header button[aria-pressed="true"]{color:#2463ae;background:#eaf2fd}
-header button:focus-visible{outline:2px solid #2463ae;outline-offset:2px}header button:disabled{opacity:.32;cursor:default}
-.primary{height:30px;padding:0 17px;background:#2463ae;color:#fff;font-weight:600}.primary:hover{background:#1b5498;color:#fff}
-.divider{width:1px;height:18px;margin:0 7px;background:#e5e7eb}
-.drawing-style{position:absolute;top:43px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:7px 9px;border:1px solid #e0e4e9;border-radius:8px;background:#fff;box-shadow:0 4px 14px #25334a16;z-index:10}
-.drawing-style::before{content:"";position:absolute;top:-5px;left:calc(50% - 5px);width:8px;height:8px;transform:rotate(45deg);background:#fff;border-top:1px solid #e0e4e9;border-left:1px solid #e0e4e9}
-.preset-colors,.preset-widths{display:flex;gap:3px}.drawing-style .divider{margin:0 5px}
-.color-chip,.width-chip{width:24px;height:26px;padding:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.color-chip::after{content:"";width:15px;height:15px;background:var(--chip-color);border:1px solid #0002;border-radius:2px}
-.color-chip[aria-pressed="true"]{outline:1px solid #6e97cb;outline-offset:-1px}
+
+/* Primary Header */
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;background:#fff;border-bottom:1px solid #e2e6ec;z-index:6}
+.history,.tools,.actions{display:flex;align-items:center;gap:4px}
+.history{padding-right:10px;border-right:1px solid #e6e9ef}
+.tools{position:relative;gap:3px}
+.actions{gap:8px}
+header button,.sub-toolbar button{border:0;border-radius:7px;background:transparent;color:#4e5a68;font:12px "Segoe UI","Microsoft YaHei",sans-serif;cursor:pointer;transition:background-color 110ms ease,color 110ms ease,border-color 110ms ease}
+.icon-button{height:32px;min-width:32px;display:inline-flex;align-items:center;justify-content:center;padding:6px}
+.tool-button{height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 9px;font-weight:500;white-space:nowrap}
+header button svg,.sub-toolbar button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.with-chevron{gap:3px;padding-right:6px}.with-chevron svg.chevron{width:12px;height:12px;opacity:.75}
+header button:hover,.sub-toolbar button:hover{background:#eef1f6;color:#202a36}
+header button[aria-pressed="true"],.sub-toolbar button[aria-pressed="true"]{color:#2463ae;background:#e8f1fd}
+header button:focus-visible,.sub-toolbar button:focus-visible{outline:2px solid #2463ae;outline-offset:1px}
+header button:disabled,.sub-toolbar button:disabled{opacity:.35;cursor:default;pointer-events:none}
+.primary{height:32px;padding:0 16px;background:#2463ae!important;color:#fff!important;font-weight:600;border-radius:7px}
+.primary:hover{background:#1b5498!important;color:#fff!important}
+.divider{width:1px;height:18px;margin:0 6px;background:#e4e8ee;flex-shrink:0}
+
+/* Docked Sub-Toolbar (Never overlaps the image!) */
+.sub-toolbar{background:#fafbfc;border-bottom:1px solid #e4e8ee;z-index:5}
+.drawing-style{height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;overflow-x:auto}
+.sub-label{font-size:11px;color:#74808f;margin-right:2px;user-select:none;white-space:nowrap}
+.preset-colors,.preset-widths,.text-style,.selection-actions{display:flex;align-items:center;gap:4px}
+.color-chip{width:24px;height:24px;padding:0;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;position:relative}
+.color-chip::after{content:"";width:16px;height:16px;background:var(--chip-color);border:1px solid #00000024;border-radius:50%;transition:transform 100ms ease}
+.color-chip:hover::after{transform:scale(1.1)}
+.color-chip[aria-pressed="true"]{background:transparent!important;box-shadow:0 0 0 2px #2463ae}
+.width-chip{width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px!important}
 .width-chip span{width:var(--dot-size);height:var(--dot-size);border-radius:50%;background:currentColor}
-.text-style{display:flex;align-items:center;gap:3px}
-.text-style .size-chip{width:24px;height:26px;padding:0;font-size:var(--text-size)}
-.text-input{position:fixed;left:0;top:0;transform-origin:0 0;z-index:4;box-sizing:content-box;margin:0;padding:0;border:0;outline:1px dashed #2463ae;background:#ffffff18;resize:none;overflow:hidden;white-space:pre;caret-color:#2463ae}
-#textBounds{position:fixed;left:0;top:0;transform-origin:0 0;outline:1px dashed #2463ae;pointer-events:none;z-index:4}
-#textBounds button{position:absolute;width:10px;height:10px;padding:0;border:1px solid #2463ae;border-radius:2px;background:#fff;pointer-events:auto;touch-action:none}
+.text-style .size-chip{min-width:28px;height:26px;padding:0 7px;font-size:12px;font-weight:500}
+.sub-toggle{height:26px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;font-size:12px;border:1px solid transparent!important;white-space:nowrap}
+.sub-toggle svg{width:15px;height:15px}
+.sub-toggle[aria-pressed="true"]{border-color:#c6dcf7!important}
+.danger-toggle{color:#b74e4a!important}.danger-toggle:hover{background:#fff0ed!important;color:#a03733!important}
+body[data-text="true"] .style-divider,body[data-text="true"] #style{display:none!important}
+
+/* Native Docked Advanced Style Bar (Replaces ugly Filerobot bottom bar) */
+.advanced-style-bar{height:38px;display:flex;align-items:center;justify-content:center;gap:18px;padding:0 16px;border-top:1px solid #eceff4;background:#f5f7fa;overflow-x:auto}
+.style-group{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.segmented{display:inline-flex;align-items:center;padding:2px;border-radius:7px;background:#e8ecf2;gap:2px}
+.segmented button{height:22px;padding:0 9px;font-size:11px;border-radius:5px;color:#536172;font-weight:500}
+.segmented button:hover{background:#dfe5ee;color:#283343}
+.segmented button[aria-pressed="true"]{background:#fff!important;color:#2463ae!important;box-shadow:0 1px 3px #1d2b3e18}
+.advanced-style-bar input[type="range"]{width:92px;height:4px;accent-color:#2463ae;cursor:pointer;margin:0}
+.range-value{min-width:34px;font-size:11px;color:#4e5a68;font-variant-numeric:tabular-nums;text-align:right}
+
+/* Operation Navigation Bar (Docked in Sub-Toolbar) */
+.tool-navigation{height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px}
+.tool-center{display:flex;align-items:center;gap:12px}
+.tool-navigation span{font-size:12px;font-weight:600;color:#4a5665}
+.tool-navigation>button{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 12px}
+.tool-navigation>button:first-child{padding-left:6px}
+.tool-navigation .primary{height:28px;padding:0 14px;font-size:12px}
+.crop-ratios button{height:24px;padding:0 10px;font-size:12px}
+.rotate-actions{display:flex;align-items:center;gap:4px}
+
+/* Menus & Zoom Controls */
+.menu-anchor{position:relative}
+.popup{position:absolute;top:38px;left:0;min-width:146px;padding:5px;border:1px solid #dfe4eb;border-radius:10px;background:#fff;box-shadow:0 8px 24px #1d2b3e1f;z-index:20}
+.popup>button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;height:32px;padding:0 10px;text-align:left;white-space:nowrap;color:#2e3845;border-radius:6px}
+.shape-menu>button{justify-content:flex-start;gap:9px}
+.shape-menu svg{width:16px;height:16px}
+.popup hr{height:1px;border:0;background:#e9edf2;margin:5px 6px}
+.popup kbd{font:10px "Segoe UI",sans-serif;color:#8c96a3}
+.more-menu{left:auto;right:0;min-width:236px;max-height:calc(100vh - 76px);overflow:auto}
+.zoom-controls{display:flex;align-items:center;gap:1px;padding:2px 3px;border:1px solid #dfe5ee;border-radius:8px;background:#f7f9fb}
+.zoom-controls button{height:26px;min-width:26px;padding:0 5px;font-size:15px;border-radius:5px}
+.zoom-controls #zoom{min-width:46px;color:#475569;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+.zoom-controls #actualSize{min-width:30px;padding:0 6px;font-size:11px;font-weight:600;color:#475569}
+
+/* Text Editing Overlays */
+.text-input{position:fixed;left:0;top:0;transform-origin:0 0;z-index:4;box-sizing:content-box;margin:0;padding:0;border:0;outline:1.5px dashed #2463ae;background:#ffffff24;resize:none;overflow:hidden;white-space:pre;caret-color:#2463ae}
+#textBounds{position:fixed;left:0;top:0;transform-origin:0 0;outline:1.5px dashed #2463ae;pointer-events:none;z-index:4}
+#textBounds button{position:absolute;width:10px;height:10px;padding:0;border:1.5px solid #2463ae;border-radius:2px;background:#fff;pointer-events:auto;touch-action:none}
 #textBounds [data-text-corner="nw"]{left:-5px;top:-5px;cursor:nwse-resize}#textBounds [data-text-corner="ne"]{right:-5px;top:-5px;cursor:nesw-resize}
 #textBounds [data-text-corner="sw"]{left:-5px;bottom:-5px;cursor:nesw-resize}#textBounds [data-text-corner="se"]{right:-5px;bottom:-5px;cursor:nwse-resize}
-body[data-text="true"] #editor .FIE_tools-bar-wrapper{display:none!important}
-body[data-drawing="true"] #editor .FIE_annotation-option-triggerer[title="描边"],body[data-drawing="true"] #editor .FIE_color-picker-triggerer{display:none!important}
-.menu-anchor{position:relative}.popup{position:absolute;top:39px;left:0;min-width:152px;padding:5px;border:1px solid #e0e4e9;border-radius:9px;background:#fff;box-shadow:0 6px 20px #25334a1c;z-index:20}
-.popup>button{display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;height:31px;padding:0 10px;text-align:left;white-space:nowrap;color:#343d49}
-.popup hr{height:1px;border:0;background:#e9ebef;margin:5px 7px}.popup kbd{font:10px "Segoe UI",sans-serif;color:#939ba5}
-.more-menu{left:auto;right:0;min-width:246px;max-height:calc(100vh - 72px);overflow:auto}
-.zoom-controls{display:flex;align-items:center;gap:2px;padding:2px 4px;border:1px solid #e1e7ef;border-radius:7px}.zoom-controls button{height:28px;min-width:28px;padding:0 5px;font-size:16px}.zoom-controls #zoom{min-width:44px;color:#59697d;font-size:11px}
-main{min-height:0;min-width:0;position:relative}#status{position:fixed;bottom:14px;left:16px;max-width:calc(100vw - 32px);padding:7px 11px;border:1px solid #e1e5eb;border-radius:7px;background:#ffffffed;font-size:11px;color:#65717f;z-index:6;pointer-events:none}#status:empty{display:none}#status.error{color:#bb514e}
+
+/* Main Canvas Workspace (Flex column ensures ZERO overlap with bottom operation bars!) */
+main{min-height:0;min-width:0;position:relative}
+#status{position:fixed;bottom:14px;left:16px;max-width:calc(100vw - 32px);padding:7px 12px;border:1px solid #dfe4eb;border-radius:8px;background:#fffffff2;font-size:12px;color:#5a6675;box-shadow:0 4px 14px #1d2b3e14;z-index:6;pointer-events:none}
+#status:empty{display:none}#status.error{color:#bb514e}
 .busy main{pointer-events:none}
-#editor .FIE_root{border-radius:0!important;overflow:hidden!important;background:#f0f1f3!important}
-#editor .FIE_topbar,#editor .FIE_tabs{display:none!important}
+#editor .FIE_root{border-radius:0!important;overflow:hidden!important;background:#eff2f6!important}
+#editor .FIE_topbar,#editor .FIE_tabs,#editor .FIE_annotation-controls-overlay{display:none!important}
 #editor .FIE_main-container{height:100%!important;min-height:0!important}
-#editor .FIE_editor-content{position:relative;width:100%!important;overflow:hidden!important}
-#editor .FIE_canvas-container{height:100%!important;min-height:0!important;padding:18px!important}
+#editor .FIE_editor-content{display:flex!important;flex-direction:column!important;position:relative;width:100%!important;height:100%!important;overflow:hidden!important}
+#editor .FIE_canvas-container{flex:1 1 0!important;min-height:0!important;height:auto!important;padding:18px!important}
 #editor .FIE_canvas-node{background:transparent!important}
-#editor .FIE_tools-bar-wrapper{display:none;position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);max-height:170px;padding:8px 12px;border:1px solid #e1e5eb;border-radius:9px;background:#fff;box-shadow:0 4px 14px #25334a12;z-index:3}
-body[data-options="true"] #editor .FIE_tools-bar-wrapper{display:block}
+
+/* Hide Filerobot's built-in annotation, crop & rotate bars; keep only for Resize/Finetune/Filters as a docked static bar */
+#editor .FIE_tools-bar-wrapper{display:none;position:static!important;transform:none!important;flex:0 0 auto!important;width:max-content;max-width:calc(100% - 32px);max-height:150px;margin:0 auto 12px!important;padding:8px 14px;border:1px solid #dfe4eb;border-radius:11px;background:#fff;box-shadow:0 4px 16px #1d2b3e14;z-index:3}
+body[data-mode="resize"] #editor .FIE_tools-bar-wrapper,
+body[data-mode="finetune"] #editor .FIE_tools-bar-wrapper,
+body[data-mode="filters"] #editor .FIE_tools-bar-wrapper,
+body[data-mode="annotate"][data-image-tool="true"] #editor .FIE_tools-bar-wrapper{display:block}
 #editor .FIE_tools-bar{display:none;padding:0!important}
 #editor .FIE_tool-options-wrapper{margin:0!important;min-height:24px;gap:16px!important}
 body[data-mode="crop"] #editor .FIE_tools-bar,body[data-mode="resize"] #editor .FIE_tools-bar,body[data-mode="finetune"] #editor .FIE_tools-bar,body[data-mode="filters"] #editor .FIE_tools-bar{display:flex}
 body[data-mode="crop"] #editor .FIE_rotate-tool-button,body[data-mode="crop"] #editor .FIE_flip-x-tool-button,body[data-mode="crop"] #editor .FIE_flip-y-tool-button{display:none!important}
 body[data-mode="crop"] #editor .FIE_tool-options-wrapper{display:none}
-body[data-mode="crop"] #editor .FIE_canvas-container,body[data-mode="rotate"] #editor .FIE_canvas-container,body[data-mode="resize"] #editor .FIE_canvas-container{padding-bottom:90px!important}
-body[data-mode="finetune"] #editor .FIE_canvas-container{padding-bottom:126px!important}
-body[data-mode="filters"] #editor .FIE_canvas-container{padding-bottom:140px!important}
-#editor .FIE_annotations-options{gap:12px!important}#editor .FIE_annotation-option-triggerer{border-radius:5px}
+
+/* Filerobot Controls & Modals Polish */
 #editor button,#editor input,#editor label,#editor select,.SfxModal-Wrapper{font-family:"Segoe UI","Microsoft YaHei",sans-serif!important}
-#editor input{color:#343d49!important;font-size:13px!important;border-radius:6px!important}
+#editor input{color:#283343!important;font-size:13px!important;border-radius:6px!important}
 #editor .FIE_rotate_button_left,#editor .FIE_rotate_button_right{min-width:96px;height:34px;padding:0 12px;border:1px solid #dce2ea;border-radius:7px;background:#fff;gap:8px}
 #editor .FIE_rotate_button_left:hover,#editor .FIE_rotate_button_right:hover{background:#f0f2f5}
-#editor .FIE_rotate_button_left label,#editor .FIE_rotate_button_right label{font:13px "Segoe UI","Microsoft YaHei",sans-serif!important;color:#536172;text-decoration:none}
-.SfxModal-Wrapper [role="dialog"]{border:1px solid #e0e4ea!important;border-radius:14px!important;background:#fff!important;box-shadow:0 12px 36px #25334a26!important}
-.SfxModal-Wrapper .SfxModalTitle-LabelPrimary{margin-bottom:12px!important;font:600 18px "Segoe UI","Microsoft YaHei",sans-serif!important;color:#283343!important}
+#editor .FIE_rotate_button_left label,#editor .FIE_rotate_button_right label{font:13px "Segoe UI","Microsoft YaHei",sans-serif!important;color:#4e5a68;text-decoration:none}
+.SfxPopper-root{background:#fff!important;border:1px solid #dce2ea!important;border-radius:10px!important;box-shadow:0 8px 24px #1d2b3e20!important;color:#283343!important;font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif!important}
+.SfxPopper-root .SfxSlider-rail{background:#dfe6f0!important;height:4px!important;border-radius:4px!important}
+.SfxPopper-root .SfxSlider-Track{background:#2463ae!important;height:4px!important;border-radius:4px!important}
+.SfxPopper-root .SfxSlider-thumb{background:#fff!important;border:2px solid #2463ae!important;width:14px!important;height:14px!important}
+.SfxModal-Wrapper [role="dialog"]{border:1px solid #dce2ea!important;border-radius:12px!important;background:#fff!important;box-shadow:0 14px 40px #18263826!important}
+.SfxModal-Wrapper .SfxModalTitle-LabelPrimary{margin-bottom:10px!important;font:600 17px "Segoe UI","Microsoft YaHei",sans-serif!important;color:#283343!important}
 .SfxModal-Wrapper .SfxModalTitle-LabelSecondary{font:13px/21px "Segoe UI","Microsoft YaHei",sans-serif!important;color:#65717f!important}
 .SfxModal-Wrapper .SfxModalTitle-Icon{background:#edf4ff!important;border-radius:10px!important}
 .SfxModal-Wrapper .SfxModalTitle-Icon svg{color:#2463ae!important}
@@ -73,143 +124,68 @@ body[data-mode="filters"] #editor .FIE_canvas-container{padding-bottom:140px!imp
 .SfxModal-Wrapper .SfxButton-Label{font:inherit!important}
 .SfxModal-Wrapper .SfxButton-root:last-child{background:#2463ae!important;border-color:#2463ae!important;color:#fff!important}
 .SfxModal-Wrapper .SfxButton-root:last-child:hover{background:#1b5498!important}
-@media(max-width:760px){header{padding:0 10px;gap:6px}.tools{gap:1px}.divider{margin:0 4px}.history{padding-right:6px}.primary{padding:0 13px}}
-
-/* Advanced annotation controls share the editor's compact white surfaces. */
-#editor .FIE_tools-bar-wrapper{padding:8px 10px;border-radius:12px;box-shadow:0 6px 22px #25334a18}
-#editor .FIE_annotations-options{gap:6px!important}
-#editor .FIE_annotation-option-triggerer{border-radius:7px!important;min-width:32px;min-height:32px;color:#536172!important}
-#editor .FIE_annotation-option-triggerer:hover{background:#edf4ff!important;color:#2463ae!important}
-.SfxPopper-root{background:#fff!important;border:1px solid #dce2ea!important;border-radius:12px!important;box-shadow:0 8px 26px #25334a24!important;color:#343d49!important;font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif!important}
-.SfxPopper-root label{color:#536172!important;font:12px/1.5 "Segoe UI","Microsoft YaHei",sans-serif!important}
-.SfxPopper-root .SfxSlider-root{margin:8px 0 12px!important}
-.SfxPopper-root .SfxSlider-rail{background:#e4eaf2!important;height:4px!important;border-radius:4px!important}
-.SfxPopper-root .SfxSlider-Track{background:#2463ae!important;height:4px!important;border-radius:4px!important}
-.SfxPopper-root .SfxSlider-thumb{background:#fff!important;border:2px solid #2463ae!important;width:14px!important;height:14px!important;box-shadow:0 1px 4px #25334a26!important}
-.SfxPopper-root button{border-radius:6px!important}
-.SfxPopper-root input{color:#343d49!important;font:13px "Segoe UI","Microsoft YaHei",sans-serif!important}
-
-/* Style popup content is a separate library surface, not the Popper shell. */
-.FIE_annotation-option-popup{border-radius:12px!important;background:#fff!important;padding:0!important;overflow:visible!important}
-.FIE_annotation-option-popup>div{background:#fff!important;border-radius:12px!important;padding:14px 16px!important;gap:10px!important;color:#343d49!important}
-.FIE_annotation-option-popup *{font-family:"Segoe UI","Microsoft YaHei",sans-serif!important}
-.FIE_annotation-option-popup label{color:#536172!important;font-size:12px!important;line-height:20px!important}
-.FIE_annotation-option-popup .SfxSlider-root{min-width:110px;margin:6px 0 10px!important}
-.FIE_annotation-option-popup .SfxSlider-rail{background:#dce3ed!important}
-.FIE_annotation-option-popup .SfxSlider-Track{background:#2463ae!important}
-.FIE_annotation-option-popup .SfxSlider-thumb{box-shadow:none!important}
-#editor .FIE_annotations-options .FIE_annotation-option-triggerer{display:flex!important;align-items:center;justify-content:center;gap:6px;padding:7px 10px!important;height:34px!important;border:1px solid transparent!important;background:transparent;color:#536172!important}
-#editor .FIE_annotations-options .FIE_annotation-option-triggerer::after{content:attr(title);font:12px "Segoe UI","Microsoft YaHei",sans-serif;white-space:nowrap}
-#editor .FIE_annotations-options .FIE_annotation-option-triggerer svg{width:18px;height:18px;color:inherit!important}
-#editor .FIE_annotations-options .FIE_annotation-option-triggerer:hover{border-color:#d6e4f5!important;background:#edf4ff!important;color:#2463ae!important}
-@media(max-width:600px){#editor .FIE_annotations-options .FIE_annotation-option-triggerer{padding:6px!important}#editor .FIE_annotations-options .FIE_annotation-option-triggerer::after{font-size:11px}}
-
-/* Keep nested parameter surfaces from reintroducing the library's grey cards. */
-.FIE_annotation-option-popup>div>div{background:transparent!important}
-.FIE_annotation-option-popup .FIE_color-picker-triggerer{position:relative;display:block!important;width:28px!important;height:28px!important;margin:6px 0 2px 78px!important;border:1px solid #cdd6e2!important;border-radius:6px!important;overflow:visible!important}
-.FIE_annotation-option-popup .FIE_color-picker-triggerer::before{content:"阴影颜色";position:absolute;right:40px;top:3px;white-space:nowrap;color:#536172;font:12px/20px "Segoe UI","Microsoft YaHei",sans-serif;pointer-events:none}
-
-/* Fixed geometry per control type; color dialogs cannot resize their anchor. */
-.picksnap-parameter{width:214px!important;min-width:214px!important;max-width:214px!important}
-.picksnap-parameter.picksnap-shadow{width:260px!important;min-width:260px!important;max-width:260px!important}
-.picksnap-parameter.picksnap-position{width:144px!important;min-width:144px!important;max-width:144px!important}
-.picksnap-parameter>div{width:100%!important;box-sizing:border-box!important;padding:10px 12px!important;gap:6px!important}
-.picksnap-position>div>div{padding:0!important;margin:0!important}
-.parameter-redundant-title{display:none!important}
-.parameter-value{flex:0 0 38px!important;width:38px!important;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.picksnap-parameter:not(.picksnap-shadow) .SfxSlider-root{width:134px!important;min-width:134px!important;max-width:134px!important;flex:0 0 134px!important}
-.picksnap-shadow .SfxSlider-root{width:100px!important;min-width:100px!important;max-width:100px!important}
-.picksnap-shadow .FIE_color-picker-triggerer{box-sizing:border-box!important;flex:0 0 26px!important;width:26px!important;min-width:26px!important;max-width:26px!important;height:26px!important;min-height:26px!important;max-height:26px!important;margin:8px 0 0 80px!important;padding:0!important;transform:none!important}
-.picksnap-shadow .FIE_color-picker-triggerer::before{left:-80px!important;right:auto!important;top:3px!important;width:72px;text-align:left}
-
-/* Parameter type comes from editor state, never from mutable label text. */
-.picksnap-parameter>div{padding:8px 10px!important;gap:0!important}
-.picksnap-opacity>div>div,.picksnap-corner-radius>div{display:flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;min-height:32px!important}
-.picksnap-opacity>div>div{padding:0!important;background:transparent!important}
-.picksnap-opacity .SfxSlider-root,.picksnap-corner-radius .SfxSlider-root{margin:0!important}
-.picksnap-position>div{padding:8px!important}
-.picksnap-shadow{height:192px!important;min-height:192px!important;max-height:192px!important}
-.picksnap-shadow>div{height:100%!important;display:block!important}
-.picksnap-shadow>div>div{width:100%!important;padding:0!important;margin:0!important;background:transparent!important}
-.picksnap-shadow .FIE_color-picker-triggerer{margin:8px 0 0 80px!important}
-
-/* Shared geometry: one outer inset, no nested library padding. */
-.FIE_annotation-option-popup.picksnap-opacity,
-.FIE_annotation-option-popup.picksnap-corner-radius{width:214px!important;min-width:214px!important;max-width:214px!important;height:44px!important;min-height:44px!important;max-height:44px!important}
-.picksnap-opacity>div,.picksnap-corner-radius>div{height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0 12px!important;margin:0!important}
-.picksnap-parameter .parameter-row{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:10px!important;padding:0!important;margin:0!important;min-height:0!important;width:100%!important;background:transparent!important}
-.parameter-row .parameter-value{margin:0!important;padding:0!important;line-height:20px!important;flex:0 0 42px!important;width:42px!important;text-align:right!important}
-.picksnap-parameter .parameter-row .SfxSlider-root{width:134px!important;min-width:134px!important;max-width:134px!important;margin:0!important;flex:0 0 134px!important}
-.FIE_annotation-option-popup.picksnap-position{width:134px!important;min-width:134px!important;max-width:134px!important;height:134px!important}
-.picksnap-position>div{height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:10px!important;margin:0!important}
-.picksnap-position>div>div{display:grid!important;grid-template-columns:repeat(3,38px)!important;grid-auto-rows:38px!important;gap:0!important;width:114px!important;padding:0!important;margin:0!important;box-shadow:none!important}
-.picksnap-position>div>div>div:empty{display:none!important}
-.picksnap-position>div>div>div:not(:empty){width:38px!important;height:38px!important;padding:0!important;margin:0!important}
-.FIE_annotation-option-popup.picksnap-shadow{height:auto!important;min-height:0!important;max-height:none!important}
-.picksnap-shadow>div{height:auto!important;padding:12px!important}
-.picksnap-shadow>div>div{display:block!important;padding:0!important;margin:0!important}
-.picksnap-shadow label{margin:0 0 4px!important;line-height:20px!important}
-.picksnap-shadow .SfxSlider-root{margin:4px 0 10px!important}
-.picksnap-shadow .FIE_color-picker-triggerer{margin:4px 0 0 80px!important}
-
-/* Equal outer insets; the value ends at the same inset as the track starts. */
-.FIE_annotation-option-popup.picksnap-opacity>div,
-.FIE_annotation-option-popup.picksnap-corner-radius>div{padding:0 14px!important}
-.picksnap-parameter .parameter-row{display:grid!important;grid-template-columns:minmax(0,1fr) 44px!important;gap:10px!important;align-items:center!important;width:100%!important}
-.picksnap-parameter .parameter-row .SfxSlider-root{width:100%!important;min-width:0!important;max-width:none!important;flex:initial!important}
-.picksnap-parameter .parameter-row .parameter-value{width:44px!important;min-width:0!important;margin:0!important;text-align:right!important}
-/* Hex has one field; RGB/HSL share the available width across three fields. */
-
-/* The fields belong to SelectWrapper, not directly to the action row. */
-.picksnap-parameter .parameter-row>*{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
-.picksnap-parameter .parameter-row>:first-child{width:100%!important;margin:0!important;padding:0!important}
-.picksnap-parameter .parameter-row .parameter-value{justify-self:end!important;width:44px!important;max-width:44px!important}
-
-/* Color form: aligned selector, equal numeric fields, separate pin action. */
-.SfxModal-Wrapper [role="dialog"]{border-radius:12px!important;box-shadow:0 10px 30px #18263826!important;background:#fff!important}
-.picksnap-parameter .parameter-row{grid-template-columns:minmax(0,1fr) max-content!important}
-.picksnap-parameter .parameter-row .parameter-value{width:auto!important;min-width:26px!important;max-width:none!important;font-variant-numeric:tabular-nums!important}
-/* Color dialog: a single layout contract replaces accumulated overrides. */
-.SfxModal-Wrapper [class*="sc-7tf41j-0"]{background:#fff!important;border:1px solid #dce2ea!important;border-radius:12px!important;box-shadow:0 14px 40px #18263826!important;max-width:360px!important}
-.SfxModal-Wrapper .SfxColorPicker-root{background:#fff!important;padding:0!important;border:0!important;box-shadow:none!important}
-.SfxModal-Wrapper .SfxColorPicker-action{display:flex!important;align-items:center!important;gap:10px!important;margin-bottom:14px!important;width:100%!important}
-.SfxModal-Wrapper .SfxColorPicker-action>div:first-child{display:flex!important;align-items:center!important;flex:1 1 auto!important;min-width:0!important;gap:8px!important}
-.SfxModal-Wrapper .SfxColorPicker-select{flex:0 0 72px!important;width:72px!important;min-width:72px!important}
-.SfxModal-Wrapper .SfxColorPicker-select>div{height:34px!important;min-height:34px!important}
-.SfxModal-Wrapper .SfxColorPicker-action .SfxInput-root{display:flex!important;align-items:center!important;justify-content:center!important;flex:1 1 0!important;width:0!important;min-width:0!important;height:34px!important;min-height:34px!important;max-height:34px!important;padding:0!important;box-sizing:border-box!important;border-radius:6px!important;overflow:hidden!important}
-.SfxModal-Wrapper .SfxColorPicker-action .SfxInput-root>div{display:flex!important;align-items:center!important;width:100%!important;min-width:0!important;height:100%!important;margin:0!important;padding:0!important}
-.SfxModal-Wrapper .SfxColorPicker-action input{display:block!important;position:static!important;transform:none!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;height:32px!important;min-height:0!important;max-height:32px!important;margin:0!important;padding:0 8px!important;box-sizing:border-box!important;line-height:normal!important;text-align:right!important;font:13px "Segoe UI","Microsoft YaHei",sans-serif!important;color:#343d49!important}
-.SfxModal-Wrapper .SfxColorPicker-icon{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 22px!important;width:22px!important;height:32px!important;color:#65717f!important}
-.SfxModal-Wrapper .SfxColorPicker-range-picker{border-radius:8px!important;overflow:hidden!important;height:164px!important}
-.SfxModal-Wrapper .SfxColorPicker-bar-wrapper{margin:12px 0!important}
-.SfxModal-Wrapper [class*="sc-qj4xo5-11"]{margin:10px 0 0!important;padding:0!important;min-height:28px!important}
-.SfxModal-Wrapper [class*="sc-7tf41j-2"]{padding:14px 24px 20px!important;gap:10px!important;background:#fff!important}
-
-/* Center field values; reserve an independent trailing slot for the chevron. */
-.SfxModal-Wrapper .SfxColorPicker-action input{text-align:center!important}
-.SfxModal-Wrapper .SfxColorPicker-select .SfxSelect-root{display:flex!important;align-items:center!important;position:relative!important;height:34px!important;box-sizing:border-box!important;padding:0 24px 0 8px!important}
-.SfxModal-Wrapper .SfxColorPicker-select .SfxSelect-Label{width:100%!important;flex:1!important;margin:0!important;padding:0!important;text-align:center!important;line-height:32px!important}
-.SfxModal-Wrapper .SfxColorPicker-select .SfxSelect-Icon{position:absolute!important;right:6px!important;top:50%!important;transform:translateY(-50%)!important;padding:0!important}
-.SfxModal-Wrapper .SfxColorPicker-icon{border-radius:6px!important;cursor:pointer}
-.SfxModal-Wrapper .SfxColorPicker-icon:hover{background:#edf4ff!important;color:#2463ae!important}
-.SfxModal-Wrapper .SfxColorPicker-icon:focus-visible{outline:2px solid #2463ae;outline-offset:2px}
-.SfxModal-Wrapper [class*="sc-qj4xo5-11"]::before{content:"透明色与常用色";display:block;flex-basis:100%;margin-bottom:8px;color:#65717f;font:12px "Segoe UI","Microsoft YaHei",sans-serif}
-
-/* Quiet, consistent color controls and denser saved-color spacing. */
-.SfxModal-Wrapper .SfxColorPicker-select .SfxSelect-root{padding:0 22px!important}
-.SfxModal-Wrapper .SfxColorPicker-select .SfxSelect-Label{text-align:center!important;display:block!important}
-.SfxModal-Wrapper .SfxColorPicker-icon:focus:not(:focus-visible){outline:none!important;box-shadow:none!important}
-.SfxModal-Wrapper .SfxColorPicker-icon:focus-visible{outline:1px solid #2463ae!important;outline-offset:1px!important}
-.SfxModal-Wrapper [class*="sc-qj4xo5-11"]{gap:6px!important;margin-top:8px!important}
-.SfxModal-Wrapper [class*="sc-qj4xo5-11"]>.item{margin:0!important}
-.SfxModal-Wrapper [class*="sc-qj4xo5-11"] label{width:26px!important;height:26px!important;border-radius:5px!important;margin-bottom:0!important}
-.SfxModal-Wrapper [class*="sc-7tf41j-2"]{padding-top:12px!important}
 #SfxPopper .SfxMenu-root{border-radius:8px!important;box-shadow:0 4px 14px #25334a18!important;padding:4px!important;background:#fff!important}
-#SfxPopper .SfxMenuItem-root{min-height:30px!important;border-radius:5px!important;font-size:13px!important}
-
-/* Distinguish actual selection from pointer hover and keyboard focus. */
-#SfxPopper .SfxMenuItem-root{background:#fff!important;transition:background-color 100ms ease!important}
+#SfxPopper .SfxMenuItem-root{min-height:30px!important;border-radius:5px!important;font-size:13px!important;background:#fff!important}
 #SfxPopper .SfxMenuItem-root:hover{background:#f0f3f7!important}
 #SfxPopper .SfxMenuItem-root:has(.SfxSelect-tickIcon){background:#eaf2fd!important;color:#2463ae!important}
-#SfxPopper .SfxMenuItem-root:has(.SfxSelect-tickIcon):hover{background:#dceafa!important}
-#SfxPopper .SfxMenuItem-root:focus-visible{outline:1px solid #2463ae!important;outline-offset:-2px!important}
+
+/* Compact Mode for Narrow Windows */
+@media(max-width:860px){
+  .tool-button{padding:0 7px;min-width:32px}.tool-button span{display:none}
+  header{padding:0 10px;gap:6px}.divider{margin:0 4px}.history{padding-right:6px}.primary{padding:0 13px}
+}
+
+/* Dark Theme Aligned with PickSnap LightTheme Dark Palette */
+html[data-theme="dark"]{color:#dde2ea;background:#181b20}
+html[data-theme="dark"] header{background:#23262b;border-bottom-color:#333940}
+html[data-theme="dark"] .sub-toolbar{background:#1f2228;border-bottom-color:#30363e}
+html[data-theme="dark"] .advanced-style-bar{background:#1a1d22;border-top-color:#2c3139}
+html[data-theme="dark"] .segmented{background:#282d35}
+html[data-theme="dark"] .segmented button{color:#a6b0bc}
+html[data-theme="dark"] .segmented button:hover{background:#323841;color:#e7eaf0}
+html[data-theme="dark"] .segmented button[aria-pressed="true"]{background:#374151!important;color:#6ea8eb!important;box-shadow:none}
+html[data-theme="dark"] .advanced-style-bar input[type="range"]{accent-color:#5b9be0}
+html[data-theme="dark"] .range-value{color:#a6b0bc}
+html[data-theme="dark"] .sub-label{color:#8c96a4}
+html[data-theme="dark"] .history{border-right-color:#333940}
+html[data-theme="dark"] .divider{background:#333940}
+html[data-theme="dark"] header button,html[data-theme="dark"] .sub-toolbar button{color:#b0b9c5}
+html[data-theme="dark"] header button:hover,html[data-theme="dark"] .sub-toolbar button:hover{background:#323841;color:#eef2f7}
+html[data-theme="dark"] header button[aria-pressed="true"],html[data-theme="dark"] .sub-toolbar button[aria-pressed="true"]{color:#6ea8eb;background:#2b3b4e}
+html[data-theme="dark"] .sub-toggle[aria-pressed="true"]{border-color:#3d5673!important}
+html[data-theme="dark"] .danger-toggle{color:#e0807b!important}html[data-theme="dark"] .danger-toggle:hover{background:#46292a!important;color:#f29b96!important}
+html[data-theme="dark"] header button:focus-visible,html[data-theme="dark"] .sub-toolbar button:focus-visible{outline-color:#6fa8e3}
+html[data-theme="dark"] .primary{background:#225995!important;color:#fff!important}
+html[data-theme="dark"] .primary:hover{background:#2e639e!important;color:#fff!important}
+html[data-theme="dark"] .zoom-controls{border-color:#3a4048;background:#1c2026}
+html[data-theme="dark"] .zoom-controls #zoom,html[data-theme="dark"] .zoom-controls #actualSize{color:#b0b9c5}
+html[data-theme="dark"] .zoom-controls #actualSize[aria-pressed="true"]{color:#6ea8eb;background:#2b3b4e}
+html[data-theme="dark"] .popup{background:#23262b;border-color:#3a4048;box-shadow:0 8px 24px #00000066}
+html[data-theme="dark"] .popup>button{color:#dde2ea}
+html[data-theme="dark"] .popup hr{background:#333940}
+html[data-theme="dark"] .popup kbd{color:#7c8794}
+html[data-theme="dark"] .color-chip::after{border-color:#ffffff33}
+html[data-theme="dark"] .color-chip[aria-pressed="true"]{box-shadow:0 0 0 2px #6ea8eb}
+html[data-theme="dark"] #status{background:#23262bf2;border-color:#3a4048;color:#a6b0bc}
+html[data-theme="dark"] #status.error{color:#e0807b}
+html[data-theme="dark"] #editor .FIE_root{background:#181b20!important}
+html[data-theme="dark"] #editor .FIE_tools-bar-wrapper{background:#23262b;border-color:#3a4048;box-shadow:0 6px 22px #00000055}
+html[data-theme="dark"] #editor input{color:#dde2ea!important;background:#2b2f36!important;border-color:#3a4048!important}
+html[data-theme="dark"] #editor .FIE_rotate_button_left,html[data-theme="dark"] #editor .FIE_rotate_button_right{background:#2b2f36;border-color:#3a4048}
+html[data-theme="dark"] #editor .FIE_rotate_button_left:hover,html[data-theme="dark"] #editor .FIE_rotate_button_right:hover{background:#33383f}
+html[data-theme="dark"] #editor .FIE_rotate_button_left label,html[data-theme="dark"] #editor .FIE_rotate_button_right label{color:#c6ced8}
+html[data-theme="dark"] .SfxPopper-root{background:#23262b!important;border-color:#3a4048!important;color:#dde2ea!important}
+html[data-theme="dark"] .SfxPopper-root .SfxSlider-rail{background:#3a4048!important}
+html[data-theme="dark"] .SfxPopper-root .SfxSlider-Track{background:#5b9be0!important}
+html[data-theme="dark"] .SfxPopper-root .SfxSlider-thumb{background:#23262b!important;border-color:#5b9be0!important}
+html[data-theme="dark"] .SfxModal-Wrapper [role="dialog"]{background:#23262b!important;border-color:#3a4048!important;color:#dde2ea!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-LabelPrimary{color:#e7eaf0!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-LabelSecondary{color:#8f99a6!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-Icon{background:#2b3b4e!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-Icon svg{color:#6ea8eb!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxButton-root:last-child{background:#225995!important;border-color:#225995!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxButton-root:last-child:hover{background:#2e639e!important}
+html[data-theme="dark"] #SfxPopper .SfxMenu-root{background:#23262b!important;border:1px solid #3a4048!important}
+html[data-theme="dark"] #SfxPopper .SfxMenuItem-root{background:#23262b!important;color:#dde2ea!important}
+html[data-theme="dark"] #SfxPopper .SfxMenuItem-root:hover{background:#33383f!important}
+html[data-theme="dark"] #SfxPopper .SfxMenuItem-root:has(.SfxSelect-tickIcon){background:#2b3b4e!important;color:#6ea8eb!important}

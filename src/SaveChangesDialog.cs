@@ -29,8 +29,9 @@ namespace ScreenLine
             var content = new StackPanel();
             var heading = new Grid { Margin = new Thickness(0, 0, 0, 10) };
             heading.Children.Add(new TextBlock { Text = "保存这张图片的更改？", FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = LightTheme.Brush("#283343"), VerticalAlignment = VerticalAlignment.Center });
-            var close = LightTheme.Button("×", () => Choose(MessageBoxResult.Cancel), "quiet");
-            close.Width = close.Height = 28; close.MinWidth = 0; close.Padding = new Thickness(0); close.FontSize = 20;
+            var close = LightTheme.Button("", () => Choose(MessageBoxResult.Cancel), "quiet");
+            close.Content = LightTheme.CloseIcon();
+            close.Width = close.Height = 28; close.MinWidth = 0; close.Padding = new Thickness(0);
             close.HorizontalAlignment = HorizontalAlignment.Right;
             AutomationProperties.SetName(close, "关闭");
             heading.Children.Add(close);

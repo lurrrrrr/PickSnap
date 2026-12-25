@@ -1116,7 +1116,7 @@ namespace ScreenLine
             pinned = pin;
             peekUntil = DateTime.UtcNow.AddSeconds(seconds);
             awaySince = DateTime.MaxValue;
-            if (shown && WindowsNative.FullScreen(Display, Handle)) return;
+            if (shown && !pin && WindowsNative.FullScreen(Display, Handle)) return;
             if (shown == Revealed) return;
             if (shown) avoidingCaption = false;
             Revealed = shown;

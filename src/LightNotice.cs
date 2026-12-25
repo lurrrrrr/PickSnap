@@ -30,8 +30,9 @@ namespace ScreenLine
             {
                 var heading = new Grid { Margin = new Thickness(0, 0, 0, 8) };
                 heading.Children.Add(new TextBlock { Text = "PickSnap", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = LightTheme.Brush("#283343"), VerticalAlignment = VerticalAlignment.Center });
-                var close = LightTheme.Button("×", Close, "quiet");
-                close.Width = close.Height = 24; close.MinWidth = 0; close.Padding = new Thickness(0); close.FontSize = 18;
+                var close = LightTheme.Button("", Close, "quiet");
+                close.Content = LightTheme.CloseIcon();
+                close.Width = close.Height = 24; close.MinWidth = 0; close.Padding = new Thickness(0);
                 close.HorizontalAlignment = HorizontalAlignment.Right;
                 AutomationProperties.SetName(close, "关闭提示");
                 heading.Children.Add(close); content.Children.Add(heading);

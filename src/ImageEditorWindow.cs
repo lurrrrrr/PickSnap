@@ -42,7 +42,8 @@ namespace ScreenLine
             this.saved = saved;
             this.copied = copied;
             Title = "图片编辑 · " + Path.GetFileName(path);
-            Background = new SolidColorBrush(Color.FromRgb(244, 246, 249));
+            Background = LightTheme.Brush("#F5F7FA");
+            LightTheme.Polish(this);
             Width = Math.Min(1000, SystemParameters.WorkArea.Width - 48);
             Height = Math.Min(700, SystemParameters.WorkArea.Height - 48);
             MinWidth = Math.Min(720, Width);
@@ -125,7 +126,7 @@ namespace ScreenLine
                 {
                     if (closed) return;
                     if (!e.IsSuccess) { ShowFailure(new IOException("图片编辑器页面加载失败。")); return; }
-                    await Browser.ExecuteScriptAsync("window.startEditor(" + json.Serialize(new { name = Path.GetFileName(ImagePath), source = Origin + "source.png" }) + ");");
+                    await Browser.ExecuteScriptAsync("window.startEditor(" + json.Serialize(new { name = Path.GetFileName(ImagePath), source = Origin + "source.png", dark = LightTheme.Dark }) + ");");
                 };
                 failurePanel.Visibility = Visibility.Collapsed;
                 core.Navigate(Origin + "index.html");

@@ -36,7 +36,7 @@ Demos use sample content and actual application views. Their captions are in Chi
 
 ## Get started
 
-1. Download and fully extract `PickSnap-2.1.2-windows-x64.zip` from Releases.
+1. Download and fully extract `PickSnap-2.1.3-windows-x64.zip` from Releases.
 2. Run `Install.cmd`. It installs under `%LOCALAPPDATA%\Programs\PickSnap` and creates a desktop shortcut; no administrator access is needed.
 3. Take a screenshot, move the pointer to the top edge, and click an image to copy it.
 
@@ -46,7 +46,7 @@ The same package also runs directly via `app\PickSnap.exe`. Requires Windows 10/
 | --- | --- |
 | Show / hide rope | `Ctrl+Alt+T`, tray icon, or dwell at the top edge |
 | Region capture | `Ctrl+Alt+S`; Enter finishes, Esc cancels |
-| Edit an image | Hold the image or choose Edit in its context menu |
+| Edit an image | Hold the image or choose Edit in its context menu; supports 1:1 pixel view, dark mode, and `Ctrl+C`/`Ctrl+V`/`Delete` for annotations |
 | Collection | Separate image and text switches in the tray and settings |
 | Appearance | Five rope themes; light, dark, or system colors |
 | Multiple displays | Fixed display or follow the pointer; capture on any connected display |

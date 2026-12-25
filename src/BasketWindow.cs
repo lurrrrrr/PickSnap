@@ -169,7 +169,7 @@ namespace ScreenLine
                 e.Handled = true;
             };
 
-            var heading = new Grid { Margin = new Thickness(22, 0, 18, 0) };
+            var heading = new Grid { Margin = new Thickness(24, 0, 20, 0) };
             heading.ColumnDefinitions.Add(new ColumnDefinition());
             heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -196,6 +196,7 @@ namespace ScreenLine
             openFolder.Margin = new Thickness(0, 0, 12, 0); openFolder.ToolTip = "打开图片保存文件夹";
             AutomationProperties.SetName(openFolder, "打开图片保存文件夹");
             tools.Children.Add(openFolder);
+            tools.Children.Add(new Border { Width = 1, Height = 16, Background = LightTheme.Brush("#E0E4EA"), VerticalAlignment = VerticalAlignment.Center });
             tools.Children.Add(new TextBlock { Text = "自动清理 7 天前的旧图", FontSize = 12, Foreground = LightTheme.Brush("#65717F"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) });
             AutoPurgeSwitch = new SwitchBox { Style = LightTheme.SwitchStyle, IsChecked = gallery.Store.State.AutoPurge, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(AutoPurgeSwitch, "自动清理 7 天前的旧图");
@@ -208,15 +209,15 @@ namespace ScreenLine
             };
             tools.Children.Add(AutoPurgeSwitch);
             var close = LightTheme.Button("", Close, "quiet"); close.Content = LightTheme.CloseIcon();
-            close.Width = close.Height = 28; close.MinWidth = 0; close.Padding = new Thickness(0); close.Margin = new Thickness(22, 0, 0, 0);
+            close.Width = close.Height = 28; close.MinWidth = 0; close.Padding = new Thickness(0); close.Margin = new Thickness(20, 0, 0, 0);
             AutomationProperties.SetName(close, "关闭图片篮子"); tools.Children.Add(close); Grid.SetColumn(tools, 1); heading.Children.Add(tools);
             body.Children.Add(new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(0, 0, 0, 1), Child = heading });
 
             var tabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             PendingTab = LightTheme.Button("待挂", delegate { pendingOnly = true; Refresh(); });
             AllTab = LightTheme.Button("全部", delegate { pendingOnly = false; Refresh(); });
-            PendingTab.Margin = new Thickness(0, 0, 10, 0); tabs.Children.Add(PendingTab); tabs.Children.Add(AllTab);
-            var tabRow = new Grid { Margin = new Thickness(22, 6, 22, 8) };
+            PendingTab.Margin = new Thickness(0, 0, 8, 0); tabs.Children.Add(PendingTab); tabs.Children.Add(AllTab);
+            var tabRow = new Grid { Margin = new Thickness(24, 8, 24, 8) };
             tabRow.ColumnDefinitions.Add(new ColumnDefinition()); tabRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             tabRow.Children.Add(tabs);
             summary.HorizontalAlignment = HorizontalAlignment.Right;
@@ -306,7 +307,7 @@ namespace ScreenLine
             Grid.SetRow(metadata, 2); previewBody.Children.Add(metadata);
             previewBody.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) { if (e.ClickCount == 2 && previewItem != null) act(ShotAction.Open, previewItem); };
             previewBody.ToolTip = "双击打开原图";
-            var previewPanel = new Border { Background = LightTheme.Brush("#F1F4F8"), CornerRadius = new CornerRadius(9), Margin = new Thickness(12, 10, 20, 12), Child = previewBody };
+            var previewPanel = new Border { Background = LightTheme.Brush("#F1F4F8"), CornerRadius = new CornerRadius(8), Margin = new Thickness(12, 12, 20, 12), Child = previewBody };
             var right = new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(1, 0, 0, 0), Child = previewPanel };
             previewPane = right; Grid.SetColumn(right, 1); content.Children.Add(right);
             Grid.SetRow(content, 2); body.Children.Add(content);
@@ -617,24 +618,6 @@ namespace ScreenLine
             }
             foreach (var update in updaters.Values) update();
             after();
-        }
-
-        // 一枚摘要胶囊：浅色圆角底 + 「标签 数值」两段文字（数值加粗、用主题色），负间距靠外边距拉开。
-        static Border Chip(string label, string value, string bg, string dim, string accent)
-        {
-            var text = new TextBlock { FontSize = 12 };
-            if (value == null) text.Inlines.Add(new Run(label) { Foreground = LightTheme.Brush(accent), FontWeight = FontWeights.SemiBold });
-            else
-            {
-                text.Inlines.Add(new Run(label + "  ") { Foreground = LightTheme.Brush(dim) });
-                text.Inlines.Add(new Run(value) { Foreground = LightTheme.Brush(accent), FontWeight = FontWeights.SemiBold });
-            }
-            return new Border
-            {
-                Background = LightTheme.Brush(bg), CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(10, 3, 10, 4), Margin = new Thickness(0, 0, 10, 0),
-                VerticalAlignment = VerticalAlignment.Center, Child = text
-            };
         }
 
         void AddChoice(CaptureItem item)

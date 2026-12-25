@@ -36,8 +36,8 @@ namespace ScreenLine
             LightTheme.Polish(this); System.Windows.Automation.AutomationProperties.SetAutomationId(this, "PickSnapSettings");
             var root = new Grid(); root.RowDefinitions.Add(new RowDefinition()); root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var body = new Grid(); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) }); body.ColumnDefinitions.Add(new ColumnDefinition());
-            var navigation = new StackPanel { Margin = new Thickness(10, 24, 10, 16) };
-            navigation.Children.Add(new TextBlock { Text = "PickSnap", FontSize = 19, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 26) });
+            var navigation = new StackPanel { Margin = new Thickness(12, 24, 12, 16) };
+            navigation.Children.Add(new TextBlock { Text = "PickSnap", FontSize = 19, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) });
             Navigation.ItemContainerStyle = LightTheme.NavigationItemStyle;
             System.Windows.Media.TextOptions.SetTextRenderingMode(Navigation, System.Windows.Media.TextRenderingMode.Grayscale);
             string[] labels = Pages;
@@ -188,9 +188,9 @@ namespace ScreenLine
         {
             var row = new Grid(); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(ActionWidth, double.IsNaN(control.Width) ? 0 : control.Width)) });
             var labels = new StackPanel { Margin = new Thickness(0, 4, 20, 4) }; labels.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold });
-            if (!string.IsNullOrEmpty(detail)) labels.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 19, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(0, 5, 0, 0) });
+            if (!string.IsNullOrEmpty(detail)) labels.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 20, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(0, 4, 0, 0) });
             row.Children.Add(labels); control.VerticalAlignment = VerticalAlignment.Center; control.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(control, 1); row.Children.Add(control);
-            row.MinHeight = 48; page.Children.Add(new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 0, 8), Child = row });
+            row.MinHeight = 48; page.Children.Add(new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 0, 8), Child = row });
         }
     }
 }

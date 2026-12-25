@@ -42,7 +42,7 @@ namespace ScreenLine
         readonly TextBlock toggleShortcut = new TextBlock(), captureShortcut = new TextBlock();
         internal TrayPanel()
         {
-            Width = 216; FocusVisualStyle = null; FontFamily = new FontFamily("Microsoft YaHei"); FontSize = 13;
+            Width = 224; FocusVisualStyle = null; FontFamily = LightTheme.UiFont; FontSize = 13;
             Foreground = LightTheme.Brush("#283343"); HasDropShadow = false; SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display); LightTheme.SoftwareRenderMenu(this);
             var panel = new StackPanel { Margin = new Thickness(4) };
@@ -58,7 +58,7 @@ namespace ScreenLine
             AddButton = Action("添加图片", "add"); panel.Children.Add(AddButton);
             CaptureButton = Action("区域截图", "capture", captureShortcut); panel.Children.Add(CaptureButton);
             panel.Children.Add(Divider());
-            PicturesSwitch = CollectionRow("收集图片", "add"); TextSwitch = CollectionRow("收集文字", "envelope");
+            PicturesSwitch = CollectionRow("收集图片", "picture"); TextSwitch = CollectionRow("收集文字", "envelope");
             panel.Children.Add(new Border { Height = 28, Child = (Grid)PicturesSwitch.Tag }); panel.Children.Add(new Border { Height = 28, Child = (Grid)TextSwitch.Tag }); panel.Children.Add(Divider());
             SettingsButton = Action("设置", "settings"); panel.Children.Add(SettingsButton);
             ExitButton = Action("退出", "exit"); panel.Children.Add(ExitButton);
@@ -108,7 +108,7 @@ namespace ScreenLine
             var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) }); grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.Children.Add(LightTheme.Icon(icon, 16));
             var label = new TextBlock { Text = title, LineHeight = 18, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(label, 1); grid.Children.Add(label);
-            if (shortcut != null) { shortcut.FontSize = 11; shortcut.Foreground = LightTheme.Brush("#65717F"); shortcut.Margin = new Thickness(6, 0, 0, 0); shortcut.MaxWidth = 64; shortcut.TextTrimming = TextTrimming.CharacterEllipsis; shortcut.LineHeight = 18; shortcut.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; shortcut.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(shortcut, 2); grid.Children.Add(shortcut); }
+            if (shortcut != null) { shortcut.FontSize = 11; shortcut.Foreground = LightTheme.Brush("#65717F"); shortcut.Margin = new Thickness(4, 0, 0, 0); shortcut.MaxWidth = 84; shortcut.TextTrimming = TextTrimming.CharacterEllipsis; shortcut.LineHeight = 18; shortcut.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; shortcut.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(shortcut, 2); grid.Children.Add(shortcut); }
             var button = new Button { Content = grid, Style = (Style)styles["Action"], Height = 28 };
             AutomationProperties.SetName(button, title); return button;
         }
