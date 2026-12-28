@@ -99,10 +99,10 @@ namespace ScreenLine
                 });
             }
             var notesContent = String.IsNullOrWhiteSpace(release.Notes)
-                ? (UIElement)new TextBlock { Text = "新版本已准备好。", FontSize = 13, LineHeight = 22, TextWrapping = TextWrapping.Wrap, Foreground = LightTheme.Brush("#343D49") }
+                ? (UIElement)new TextBlock { Text = "新版本已准备好", FontSize = 13, LineHeight = 22, TextWrapping = TextWrapping.Wrap, Foreground = LightTheme.Brush("#343D49") }
                 : NotesView(release.Notes);
             body.Children.Add(new ScrollViewer { MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = notesContent });
-            status.Text = "更新完成后会自动重新打开，图片、文字和设置保留。"; body.Children.Add(status); body.Children.Add(progress);
+            status.Text = "更新完成后会自动重新打开，图片、文字和设置保留"; body.Children.Add(status); body.Children.Add(progress);
             var actions = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -154,6 +154,8 @@ namespace ScreenLine
             };
             actions.Children.Add(buttons); body.Children.Add(actions);
             var card = LightTheme.Card(body); card.Padding = new Thickness(24); LightTheme.FitDialog(this, card);
+            LightTheme.EnableDrag(this);
+            PreviewKeyDown += delegate(object sender, System.Windows.Input.KeyEventArgs e) { if (e.Key == System.Windows.Input.Key.Escape && !handingOff) { e.Handled = true; Close(); } };
             Closed += delegate { cancellation.Cancel(); if (!handingOff && downloaded != null) AppUpdates.Discard(downloaded); };
             Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) { if (handingOff) e.Cancel = true; };
         }

@@ -20,12 +20,14 @@ namespace ScreenLine
         readonly Stopwatch clock = new Stopwatch();
         readonly MenuDismissalPolicy policy = new MenuDismissalPolicy();
         IntPtr foreground;
+        uint ownProcess;
         WindowsNative.Point keyboardCursor;
         bool keyboard;
 
         internal MenuDismissal(ContextMenu menu, Func<bool> overSubmenu, Action close)
         {
             this.menu = menu; this.overSubmenu = overSubmenu; this.close = close;
+            ownProcess = (uint)Process.GetCurrentProcess().Id;
             menu.Opened += delegate {
                 if (active != null && active != this) active.close();
                 active = this; keyboard = false; foreground = WindowsNative.GetForegroundWindow();
@@ -44,7 +46,9 @@ namespace ScreenLine
             bool inside = Contains(menu, cursor) || (overSubmenu != null && overSubmenu());
             bool pressed = (WindowsNative.GetAsyncKeyState(1) & 0x8000) != 0 || (WindowsNative.GetAsyncKeyState(2) & 0x8000) != 0;
             IntPtr current = WindowsNative.GetForegroundWindow();
-            if (policy.ShouldClose(clock.ElapsedMilliseconds, inside, keyboard, pressed, current != IntPtr.Zero && current != foreground)) close();
+            bool switchedApp = current != IntPtr.Zero && current != foreground
+                && !(inside && WindowsNative.WindowProcess(current) == ownProcess);
+            if (policy.ShouldClose(clock.ElapsedMilliseconds, inside, keyboard, pressed, switchedApp)) close();
         }
 
         internal static bool Contains(FrameworkElement element, WindowsNative.Point cursor)

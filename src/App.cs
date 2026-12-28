@@ -19,9 +19,9 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("PickSnap")]
 [assembly: AssemblyProduct("PickSnap")]
 [assembly: AssemblyDescription("PickSnap：把截图挂在屏幕上沿，随手复制、拖拽和保存。")]
-[assembly: AssemblyVersion("2.1.3.0")]
-[assembly: AssemblyFileVersion("2.1.3.0")]
-[assembly: AssemblyInformationalVersion("2.1.3")]
+[assembly: AssemblyVersion("2.1.4.0")]
+[assembly: AssemblyFileVersion("2.1.4.0")]
+[assembly: AssemblyInformationalVersion("2.1.4")]
 
 namespace ScreenLine
 {
@@ -381,7 +381,9 @@ namespace ScreenLine
                 if (Settings != null) Settings.RefreshUpdateStatus();
             }, async delegate { foreach (var editor in Editors.ToArray()) if (!await editor.ConfirmClose()) return false; return true; });
             updateWindow.Closed += delegate { updateWindow = null; };
-            updateWindow.Owner = Settings; updateWindow.Topmost = true; updateWindow.WindowStartupLocation = Settings == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner; updateWindow.Show();
+            updateWindow.Owner = Settings; updateWindow.ShowInTaskbar = Settings == null; updateWindow.Topmost = Settings == null;
+            updateWindow.Deactivated += delegate { updateWindow.Topmost = false; };
+            updateWindow.WindowStartupLocation = Settings == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner; updateWindow.Show();
         }
 
         void EnableClipboard()
@@ -471,7 +473,7 @@ namespace ScreenLine
                 Shelf.ApplyTheme(theme);
                 Shelf.Reveal(true, false, 3);
             }, Gallery.Store.State.AppTheme, ChangeTheme);
-            Appearance.Owner = (Window)Settings ?? Shelf;
+            if (Settings != null) Appearance.Owner = Settings;
             Shelf.ChoosingAppearance = true;
             Shelf.Reveal(true, false, 0);
             Appearance.Closed += delegate { Appearance = null; Shelf.ChoosingAppearance = false; if (Settings != null) Shelf.Reveal(false, false, 0); };
@@ -594,7 +596,7 @@ namespace ScreenLine
                             }
                             catch { File.Delete(copy); throw; }
                         }
-                        var window = new ImageEditorWindow(item.Path, Gallery.Store, RefreshEditedImage, Captures.IgnoreCurrentClipboard);
+                        var window = new ImageEditorWindow(item.Path, Gallery.Store, RefreshEditedImage, Captures.IgnoreCurrentClipboard, OpenOcr);
                         Editors.Add(window);
                         window.Closed += delegate
                         {
@@ -603,6 +605,9 @@ namespace ScreenLine
                         };
                         Shelf.Reveal(false, false, 0);
                         window.Present();
+                        break;
+                    case ShotAction.Ocr:
+                        OpenOcr(item.Path, null);
                         break;
                     case ShotAction.Save:
                         var dialog = new SaveFileDialog { Title = "保存副本", FileName = Path.GetFileName(item.Path), Filter = "图片|*" + Path.GetExtension(item.Path), OverwritePrompt = true };
@@ -622,6 +627,14 @@ namespace ScreenLine
                 }
             }
             catch (Exception error) { Gallery.Store.Log(error); Notice("操作未完成：" + error.Message); }
+        }
+
+        void OpenOcr(string path, Window owner)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+            var ocrWindow = new OcrResultWindow(path, Gallery.Store, text => Texts.Add(text), owner);
+            ocrWindow.Show();
+            ocrWindow.Activate();
         }
 
         // 单张删除与批量删除共用：收集副本进回收站，外部原图只移除记录、文件留在原处。

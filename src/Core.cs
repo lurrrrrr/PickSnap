@@ -237,7 +237,17 @@ namespace ScreenLine
     internal sealed class TextItem : System.ComponentModel.INotifyPropertyChanged
     {
         public string Id { get; set; }
-        public string Content { get; set; }
+        string content;
+        public string Content
+        {
+            get { return content; }
+            set
+            {
+                if (content == value) return;
+                content = value;
+                if (PropertyChanged != null) PropertyChanged(this, new System.ComponentModel.PropertyChangedEventArgs("Content"));
+            }
+        }
         DateTime createdUtc;
         public DateTime CreatedUtc
         {
@@ -310,6 +320,20 @@ namespace ScreenLine
             catch { Items.Clear(); Items.AddRange(previous); throw; }
             if (Changed != null) Changed();
             return added;
+        }
+
+        public void Update(TextItem item, string updated)
+        {
+            if (item == null) return;
+            if (string.IsNullOrWhiteSpace(updated)) { Remove(item); return; }
+            bool reinserted = !Items.Contains(item);
+            if (!reinserted && item.Content == updated) return;
+            string previous = item.Content;
+            item.Content = updated;
+            if (reinserted) Items.Insert(0, item);
+            try { Store.Save(); }
+            catch { item.Content = previous; if (reinserted) Items.Remove(item); throw; }
+            if (Changed != null) Changed();
         }
 
         public void Remove(TextItem item)

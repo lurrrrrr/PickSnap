@@ -16,6 +16,6 @@ window.editorTranslations = {
   padding:'边距',paddings:'边距',shadow:'阴影',horizontal:'水平',vertical:'垂直',blur:'模糊',opacity:'透明度',transparency:'透明度',position:'位置',stroke:'描边',
   saveAsModalTitle:'另存为',extension:'扩展名',format:'格式',nameIsRequired:'请输入名称。',quality:'质量',imageDimensionsHoverTitle:'导出尺寸（宽 × 高）',
   cropSizeLowerThanResizedWarning:'裁剪区域小于调整后的尺寸，放大可能影响清晰度。',actualSize:'原始大小（100%）',fitSize:'适合窗口',
-  addImageTitle:'选择要添加的图片…',mutualizedFailedToLoadImg:'无法读取图片。',tabsMenu:'工具',download:'保存',width:'宽度',height:'高度',plus:'+',cropItemNoEffect:'此比例暂无预览',
+  addImageTitle:'选择要添加的图片',mutualizedFailedToLoadImg:'无法读取图片',tabsMenu:'工具',download:'保存',width:'宽度',height:'高度',plus:'+',cropItemNoEffect:'此比例暂无预览',
   pixelateTool:'整图像素化',thresholdTool:'黑白阈值',posterizeTool:'色阶',noiseTool:'噪点',watermark:'水印'
 };

@@ -200,7 +200,7 @@ namespace ScreenLine
             tools.Children.Add(new TextBlock { Text = "自动清理 7 天前的旧图", FontSize = 12, Foreground = LightTheme.Brush("#65717F"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) });
             AutoPurgeSwitch = new SwitchBox { Style = LightTheme.SwitchStyle, IsChecked = gallery.Store.State.AutoPurge, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(AutoPurgeSwitch, "自动清理 7 天前的旧图");
-            AutoPurgeSwitch.ToolTip = "超过 7 天未修改的图片会移入回收站。";
+            AutoPurgeSwitch.ToolTip = "超过 7 天未修改的图片会移入回收站";
             AutoPurgeSwitch.Click += delegate
             {
                 try { if (setAutoPurge != null) setAutoPurge(AutoPurgeSwitch.IsChecked == true); }
@@ -221,7 +221,7 @@ namespace ScreenLine
             tabRow.ColumnDefinitions.Add(new ColumnDefinition()); tabRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             tabRow.Children.Add(tabs);
             summary.HorizontalAlignment = HorizontalAlignment.Right;
-            summary.ToolTip = "绳上：已挂数量 / 容量；贴图：桌面上的图片；待挂：尚未挂上的图片。";
+            summary.ToolTip = "绳上：已挂数量 / 容量；贴图：桌面上的图片；待挂：尚未挂上的图片";
             Grid.SetColumn(summary, 1); tabRow.Children.Add(summary);
             var tabBar = new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(0, 0, 0, 1), Child = tabRow };
             Grid.SetRow(tabBar, 1); body.Children.Add(tabBar);
@@ -628,9 +628,17 @@ namespace ScreenLine
             var image = new Grid { Height = thumbnailHeight };
             var picture = new Image { Stretch = Stretch.Uniform, Margin = new Thickness(7) }; pictures[item] = picture;
             image.Children.Add(picture);
-            var mark = new Border { Width = mounted ? 54 : 21, Height = 21, CornerRadius = new CornerRadius(11),
+            // 左上角：状态徽标（已挂上/贴图中/待挂），独立表达图片状态，不与选中状态混叠。
+            var stateBadge = new Border { Height = 20, Padding = new Thickness(7, 0, 7, 0), CornerRadius = new CornerRadius(10),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(7) };
+            var stateText = new TextBlock { FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            stateBadge.Child = stateText;
+            image.Children.Add(stateBadge);
+            // 右上角：选中勾选圆圈，只表达是否被选中，样式在所有卡片上完全一致。
+            var mark = new Border { Width = 21, Height = 21, CornerRadius = new CornerRadius(11),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(7),
                 BorderThickness = new Thickness(1) };
+            mark.Child = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             image.Children.Add(mark);
             var frame = new Border { Child = image, Background = LightTheme.Brush("#F1F4F8"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(8) };
             stack.Children.Add(frame);
@@ -642,19 +650,30 @@ namespace ScreenLine
             {
                 mounted = gallery.Contains(item.Path); pinned = mounted && isPinned != null && isPinned(item.Path);
                 bool chosen = selected.Contains(item.Path);
-                string key = chosen + "|" + mounted + "|" + pinned + "|" + button.IsKeyboardFocused;
+                string key = chosen + "|" + mounted + "|" + pinned + "|" + pendingOnly;
                 if (key == previousVisualState) return; previousVisualState = key;
                 filename.Text = Path.GetFileName(item.Path);
-                mark.Visibility = chosen || mounted ? Visibility.Visible : Visibility.Collapsed;
-                frame.BorderBrush = LightTheme.Brush(chosen ? "#2463AE" : button.IsKeyboardFocused ? "#6E97CB" : "#E5EAF1");
-                mark.Background = LightTheme.Brush(chosen ? "#2463AE" : "#FFFFFF"); mark.BorderBrush = LightTheme.Brush(chosen ? "#2463AE" : "#9CAABD");
+                frame.BorderBrush = LightTheme.Brush(chosen ? "#3574D4" : "#E5EAF1");
+                mark.Visibility = chosen ? Visibility.Visible : Visibility.Collapsed;
+                mark.Background = LightTheme.Brush("#3574D4"); mark.BorderBrush = LightTheme.Brush("#3574D4");
                 if (mounted)
                 {
-                    string label = pinned ? "贴图中" : "已挂上";
-                    mark.Width = chosen ? 80 : 58;
-                    mark.Child = new TextBlock { Text = chosen ? "\u2713 " + label : label, FontSize = 10, Foreground = chosen ? Brushes.White : LightTheme.Brush("#65717F"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    stateBadge.Visibility = Visibility.Visible;
+                    stateBadge.Background = LightTheme.Brush("#E4F2E8");
+                    stateText.Text = pinned ? "贴图中" : "已挂上";
+                    stateText.Foreground = LightTheme.Brush("#2E7D46");
                 }
-                else mark.Child = chosen ? new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null;
+                else if (!pendingOnly)
+                {
+                    stateBadge.Visibility = Visibility.Visible;
+                    stateBadge.Background = LightTheme.Brush("#FCF3E2");
+                    stateText.Text = "待挂";
+                    stateText.Foreground = LightTheme.Brush("#8A6D35");
+                }
+                else
+                {
+                    stateBadge.Visibility = Visibility.Collapsed;
+                }
                 AutomationProperties.SetItemStatus(button, chosen ? (mounted ? (pinned ? "已选择，贴图中" : "已选择，已挂上") : "已选择") : pinned ? "贴图中" : mounted ? "已挂上" : "待挂");
             };
             button.IsKeyboardFocusedChanged += delegate { updateChoice(); };
@@ -816,26 +835,71 @@ namespace ScreenLine
             SelectAllBox.IsChecked = all;
             selectionSync = false;
             int pending = selected.Count(path => !gallery.Contains(path));
+            int mountedCount = selected.Count - pending;
             int room = ropeRoom == null ? int.MaxValue : Math.Max(0, ropeRoom());
-            status.Text = "已选 " + selected.Count + " 张" + (room == int.MaxValue ? "" : "，绳子上还能挂 " + room + " 张");
-            HangButton.ToolTip = room == int.MaxValue ? null : "还能挂 " + room + " 张";
-            HangButton.IsEnabled = pending > 0 && room > 0;
+            if (selected.Count == 0)
+            {
+                status.Text = room == int.MaxValue ? "" : (room > 0
+                    ? (pendingOnly ? "绳子上还能挂 " + room + " 张" : "选中已挂图可取下，选中待挂图可挂上 · 还能挂 " + room + " 张")
+                    : (pendingOnly ? "绳子已挂满，可先去「全部」中取下几张" : "绳子已挂满，选中已挂图片可先取下"));
+                HangButton.Content = "挂上绳子";
+                HangButton.ToolTip = room == int.MaxValue ? null : (room > 0 ? "还能挂 " + room + " 张" : "绳子已挂满");
+                HangButton.IsEnabled = false;
+            }
+            else if (pending == 0)
+            {
+                status.Text = "已选 " + mountedCount + " 张（均在绳上）";
+                HangButton.Content = "从绳上取下";
+                HangButton.ToolTip = "将所选图片放回待挂，腾出绳上空位";
+                HangButton.IsEnabled = mountedCount > 0;
+            }
+            else if (pending == selected.Count)
+            {
+                status.Text = room == 0
+                    ? "已选 " + selected.Count + " 张，绳子已挂满（可先取下几张）"
+                    : "已选 " + selected.Count + " 张" + (room == int.MaxValue ? "" : "，绳子上还能挂 " + room + " 张");
+                HangButton.Content = room == 0 ? "绳子已满" : "挂上绳子";
+                HangButton.ToolTip = room == int.MaxValue ? null : (room > 0 ? "还能挂 " + room + " 张" : "绳子已挂满，可在「全部」中选中已挂图取下");
+                HangButton.IsEnabled = room > 0;
+            }
+            else
+            {
+                status.Text = room == 0
+                    ? "已选 " + selected.Count + " 张（" + pending + " 张待挂 · 绳子已挂满）"
+                    : "已选 " + selected.Count + " 张（" + pending + " 张待挂）" + (room == int.MaxValue ? "" : "，还能挂 " + room + " 张");
+                HangButton.Content = room == 0 ? "绳子已满" : ("挂上 " + Math.Min(pending, room) + " 张待挂");
+                HangButton.ToolTip = room == 0 ? "绳子已挂满，无法继续挂上" : "仅挂上其中待挂的图片，已挂上的保持不变";
+                HangButton.IsEnabled = room > 0;
+            }
             DeleteButton.IsEnabled = selected.Count > 0;
         }
 
         void Mount()
         {
-            var items = gallery.Collected.Where(i => selected.Contains(i.Path) && !gallery.Contains(i.Path)).ToArray();
+            var pendingItems = gallery.Collected.Where(i => selected.Contains(i.Path) && !gallery.Contains(i.Path)).ToArray();
+            if (pendingItems.Length == 0)
+            {
+                // 只选中了已在绳上的图：点击「从绳上取下」将其放回待挂，腾出绳上空位。
+                var mountedItems = gallery.Collected.Where(i => selected.Contains(i.Path) && gallery.Contains(i.Path)).ToArray();
+                if (mountedItems.Length == 0) return;
+                mounting = true;
+                try { foreach (var item in mountedItems) act(ShotAction.Remove, item); }
+                finally { mounting = false; }
+                selected.Clear();
+                Refresh();
+                status.Text = "已从绳上取下 " + mountedItems.Length + " 张";
+                return;
+            }
             // 绳子容量有限：一次只挂到满，剩下的留在篮子并保持选中，避免刚挂上又被挤下来。
-            int room = ropeRoom == null ? items.Length : Math.Max(0, ropeRoom());
-            var mount = items.Take(room).ToArray();
+            int room = ropeRoom == null ? pendingItems.Length : Math.Max(0, ropeRoom());
+            var mount = pendingItems.Take(room).ToArray();
             mounting = true;
             try { foreach (var item in mount) hang(item); }
             finally { mounting = false; }
             selected.RemoveWhere(path => gallery.Contains(path));
             Refresh();
             status.Text = mount.Length == 0 ? "绳子上已经挂满，先取下几张再挂"
-                : "已挂上 " + mount.Length + " 张" + (mount.Length < items.Length ? " · 绳子已满，其余 " + (items.Length - mount.Length) + " 张保持选中" : "");
+                : "已挂上 " + mount.Length + " 张" + (mount.Length < pendingItems.Length ? " · 绳子已满，其余 " + (pendingItems.Length - mount.Length) + " 张保持选中" : "");
         }
 
         void DeleteSelected()

@@ -90,6 +90,7 @@ namespace ScreenLine
             Run("Buttons retain complete text after labels and DPI change", ButtonBounds);
             Run("Editor supports dark theme, 1:1 view and lossless non-filter pipeline", EditorClarityAndTheme);
             Run("Capture text Esc cancels input only and pinned frame adapts to dark mode", CaptureTextEscAndPinnedDarkFrame);
+            Run("Built-in offline OCR cleans CJK text and renders cleanly", BuiltInOcr);
             Run("Manual update checks share pending work and retain inline results", SharedUpdateCheck);
             Run("Update failures and available releases have distinct inline states", UpdateStates);
             Run("Confirmed updates install automatically after download", DownloadAutoInstall);
@@ -981,6 +982,38 @@ namespace ScreenLine
             capture.RaiseEvent(esc);
             Check(capture.IsVisible && textField.Visibility == Visibility.Collapsed && textField.Text == "", "Esc while typing capture text closed the entire overlay");
             capture.Close();
+        }
+        static void BuiltInOcr()
+        {
+            Check(TextOcr.CleanLine("PickSnap 识 别 文 字 测 试 ！") == "PickSnap 识别文字测试！", "CJK OCR space cleanup failed");
+            Check(TextOcr.CleanLine("Hello World 123") == "Hello World 123", "ASCII spacing was unexpectedly altered");
+            Temporary(dir => {
+                string file = Path.Combine(dir, "ocr-sample.png");
+                using (var bmp = new System.Drawing.Bitmap(460, 96))
+                {
+                    using (var g = System.Drawing.Graphics.FromImage(bmp))
+                    {
+                        g.Clear(System.Drawing.Color.White);
+                        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                        using (var font = new System.Drawing.Font("Microsoft YaHei", 24, System.Drawing.FontStyle.Regular))
+                            g.DrawString("PickSnap 识别文字测试", font, System.Drawing.Brushes.Black, 16, 22);
+                    }
+                    bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                }
+                var task = TextOcr.RecognizeAsync(file);
+                Await(task);
+                var outcome = task.Result;
+                if (!outcome.Unsupported)
+                {
+                    Check(string.IsNullOrEmpty(outcome.Error), "OCR returned unexpected error: " + outcome.Error);
+                    Check(!string.IsNullOrWhiteSpace(outcome.Text) && outcome.Text.Contains("PickSnap"), "OCR did not recognize expected text: " + outcome.Text);
+                }
+                var store = new StateStore(Path.Combine(dir, "data"));
+                var win = new OcrResultWindow(file, store, text => { });
+                win.Show(); win.UpdateLayout();
+                Check(win.ResultBox != null, "OCR result window missing text box");
+                win.Close();
+            });
         }
     }
 }

@@ -21,6 +21,7 @@ namespace ScreenLine
         readonly StateStore store;
         readonly Func<string, Task> saved;
         readonly Action copied;
+        readonly Action<string, Window> ocr;
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 96 * 1024 * 1024 };
         readonly TextBlock failureTitle = new TextBlock { Text = "正在打开图片…", Foreground = LightTheme.Brush("#283343"), FontSize = 16, FontWeight = FontWeights.SemiBold };
         readonly TextBlock failure = new TextBlock { Foreground = LightTheme.Brush("#65717F"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), LineHeight = 21 };
@@ -35,12 +36,13 @@ namespace ScreenLine
         internal BitmapSource ReturnPicture;
         public string ImagePath { get; private set; }
 
-        public ImageEditorWindow(string path, StateStore store, Func<string, Task> saved, Action copied)
+        public ImageEditorWindow(string path, StateStore store, Func<string, Task> saved, Action copied, Action<string, Window> ocr = null)
         {
             ImagePath = path;
             this.store = store;
             this.saved = saved;
             this.copied = copied;
+            this.ocr = ocr;
             Title = "图片编辑 · " + Path.GetFileName(path);
             Background = LightTheme.Brush("#F5F7FA");
             LightTheme.Polish(this);
@@ -158,6 +160,7 @@ namespace ScreenLine
                 action = request["action"] as string;
                 if (action == "ready") { initialized.TrySetResult(true); return; }
                 if (action == "dirty") { dirty = (bool)request["value"]; return; }
+                if (action == "ocr") { if (ocr != null) ocr(ImagePath, this); return; }
                 if (action == "error") { ShowFailure(new InvalidOperationException(request["detail"] as string)); return; }
                 if (busy || (action != "save" && action != "saveAs" && action != "copy")) return;
                 closeAfterSave = action == "save" && request.ContainsKey("closeAfterSave") && (bool)request["closeAfterSave"];

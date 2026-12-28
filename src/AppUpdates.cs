@@ -116,13 +116,17 @@ namespace ScreenLine
                     using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                     using (var output = File.Create(archive))
                     {
-                        byte[] buffer = new byte[65536]; long total = 0; int length;
+                        byte[] buffer = new byte[65536]; long total = 0; int length, lastPercent = -1;
                         while ((length = await input.ReadAsync(buffer, 0, buffer.Length, cancellation).ConfigureAwait(false)) > 0)
                         {
                             total += length;
                             if (total > release.Size) throw new InvalidDataException("更新包大小不符合发布信息。");
                             await output.WriteAsync(buffer, 0, length, cancellation).ConfigureAwait(false);
-                            if (progress != null) progress.Report((int)(total * 100 / release.Size));
+                            if (progress != null)
+                            {
+                                int percent = (int)(total * 100 / release.Size);
+                                if (percent != lastPercent) { lastPercent = percent; progress.Report(percent); }
+                            }
                         }
                         if (total != release.Size) throw new InvalidDataException("更新包未下载完整，请重试。");
                     }

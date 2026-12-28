@@ -127,6 +127,7 @@ namespace ScreenLine
             heading.Children.Add(details); panel.Children.Add(heading);
             panel.Children.Add(Action("打开", "open", ShotAction.Open, execute));
             panel.Children.Add(Action("编辑", "edit", ShotAction.Edit, execute));
+            panel.Children.Add(Action("识别文字", "ocr", ShotAction.Ocr, execute));
             panel.Children.Add(Action("保存副本", "save", ShotAction.Save, execute));
             panel.Children.Add(Action("打开位置", "folder", ShotAction.Locate, execute));
             panel.Children.Add(new Border { Height = 1, Background = LightTheme.Brush("#E8EBEF"), Margin = new Thickness(6, 4, 6, 4) });

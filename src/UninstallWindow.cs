@@ -13,15 +13,15 @@ namespace ScreenLine
         public UninstallWindow(Func<bool, Task<bool>> uninstall, string dataPath)
         {
             Title = "卸载 PickSnap"; Width = 540; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false; Topmost = true;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false; Topmost = false;
             FontFamily = LightTheme.UiFont; Background = LightTheme.Brush("#FFFFFF"); Foreground = LightTheme.Brush("#283343"); LightTheme.Polish(this);
             var body = new StackPanel { Margin = new Thickness(28) };
             body.Children.Add(new TextBlock { Text = "卸载 PickSnap", FontSize = 24, FontWeight = FontWeights.SemiBold });
-            body.Children.Add(new TextBlock { Text = Maintenance.IsInstalled ? "选择是否保留图片、文字和设置。" : "退出后，请删除 PickSnap 所在文件夹以移除程序。", TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 10, 0, 20) });
+            body.Children.Add(new TextBlock { Text = Maintenance.IsInstalled ? "选择是否保留图片、文字和设置" : "退出后，请删除 PickSnap 所在文件夹以移除程序", TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 10, 0, 20) });
             KeepData = new RadioButton { Foreground = LightTheme.Brush("#283343"), Content = "保留图片、文字与设置（推荐）", IsChecked = true, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
             RemoveData = new RadioButton { Foreground = LightTheme.Brush("#283343"), Content = "删除当前数据", FontSize = 14, Margin = new Thickness(0, 18, 0, 8) };
-            body.Children.Add(KeepData); body.Children.Add(new TextBlock { Text = "图片、文字和设置会保留，下次安装可继续使用。", TextWrapping = TextWrapping.Wrap, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(20, 0, 0, 0) });
-            body.Children.Add(RemoveData); body.Children.Add(new TextBlock { Text = "删除 PickSnap 保存的图片、文字和设置。", TextWrapping = TextWrapping.Wrap, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(20, 0, 0, 8) });
+            body.Children.Add(KeepData); body.Children.Add(new TextBlock { Text = "图片、文字和设置会保留，下次安装可继续使用", TextWrapping = TextWrapping.Wrap, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(20, 0, 0, 0) });
+            body.Children.Add(RemoveData); body.Children.Add(new TextBlock { Text = "删除 PickSnap 保存的图片、文字和设置", TextWrapping = TextWrapping.Wrap, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(20, 0, 0, 8) });
             ConfirmDeletion = new CheckBox { Content = new TextBlock { Text = "我确认删除当前图片、文字和设置，此操作无法撤销", TextWrapping = TextWrapping.Wrap }, Visibility = Visibility.Collapsed, Foreground = LightTheme.Brush("#B74E4A"), Margin = new Thickness(20, 4, 0, 4) }; body.Children.Add(ConfirmDeletion);
             var location = new StackPanel { Margin = new Thickness(0, 18, 0, 20) };
             location.Children.Add(new TextBlock { Text = "数据保存位置", FontSize = 13, Foreground = LightTheme.Brush("#283343") });

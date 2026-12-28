@@ -119,8 +119,6 @@ namespace ScreenLine
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition());
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var instruction = new TextBlock { Text = "单击选择，双击阅读全文", FontSize = 11, Foreground = LightTheme.Brush("#65717F"), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(6, 0, 10, 0) };
-            Grid.SetColumn(instruction, 1); header.Children.Add(instruction);
             var heading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             heading.Children.Add(new TextBlock { Text = "文字", FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = LightTheme.Brush("#283343") });
             count.FontSize = 12; count.Foreground = LightTheme.Brush("#536172");
@@ -153,9 +151,17 @@ namespace ScreenLine
             redoButton.Click += delegate { try { int redone = history.Redo(); ShowFeedback("已重新删除 " + redone + " 条"); } catch (Exception error) { texts.Store.Log(error); ShowFeedback("重做未完成，请重试"); } UpdateHistory(); };
             AutomationProperties.SetName(undoButton, "撤销一条删除"); AutomationProperties.SetName(undoOptions, "更多撤销方式"); AutomationProperties.SetName(redoButton, "重做删除");
             header.Children.Add(heading);
+            var headerRight = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var addNote = LightTheme.Button("+ 新建", OpenNewNote);
+            addNote.Height = 28; addNote.MinWidth = 0; addNote.Padding = new Thickness(10, 0, 10, 0); addNote.Margin = new Thickness(0, 0, 6, 0);
+            addNote.FontSize = 12; addNote.Foreground = LightTheme.Brush("#1B559E"); addNote.FontWeight = FontWeights.SemiBold;
+            addNote.ToolTip = "新建一条文字便签";
+            AutomationProperties.SetName(addNote, "新建文字");
+            headerRight.Children.Add(addNote);
             var close = LightTheme.Button("", Close, "quiet"); close.Content = LightTheme.CloseIcon();
-            close.Width = close.Height = 28; close.MinWidth = close.MinHeight = 0; close.VerticalAlignment = VerticalAlignment.Center; close.Padding = new Thickness(0); close.HorizontalAlignment = HorizontalAlignment.Right;
-            AutomationProperties.SetName(close, "关闭文字"); Grid.SetColumn(close, 2); header.Children.Add(close); body.Children.Add(header);
+            close.Width = close.Height = 28; close.MinWidth = close.MinHeight = 0; close.VerticalAlignment = VerticalAlignment.Center; close.Padding = new Thickness(0);
+            AutomationProperties.SetName(close, "关闭文字"); headerRight.Children.Add(close);
+            Grid.SetColumn(headerRight, 2); header.Children.Add(headerRight); body.Children.Add(header);
 
             var searchPanel = new Grid { Margin = new Thickness(18, 0, 18, 10) };
             Search.BorderThickness = new Thickness(0); Search.Background = Brushes.Transparent; Search.Padding = new Thickness(13, 8, 13, 8);
@@ -186,14 +192,14 @@ namespace ScreenLine
               <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Row' Property='Background' Value='#F4F7FB'/></Trigger>
               <DataTrigger Binding='{Binding IsMarked}' Value='True'><Setter TargetName='Row' Property='Background' Value='#EDF4FF'/><Setter TargetName='Row' Property='BorderBrush' Value='#CFE1F5'/></DataTrigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>"));
             List.ItemTemplate = (DataTemplate)XamlReader.Parse(LightTheme.Sheet(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:local='clr-namespace:ScreenLine;assembly=__ASSEMBLY__'>
-              <DataTemplate.Resources><local:TextTime x:Key='TextTime'/><Geometry x:Key='CopyIcon'>__COPY__</Geometry><Geometry x:Key='TrashIcon'>__TRASH__</Geometry><Style x:Key='IconButton' TargetType='Button'>
+              <DataTemplate.Resources><local:TextTime x:Key='TextTime'/><Geometry x:Key='EditIcon'>__EDIT__</Geometry><Geometry x:Key='CopyIcon'>__COPY__</Geometry><Geometry x:Key='TrashIcon'>__TRASH__</Geometry><Style x:Key='IconButton' TargetType='Button'>
                 <Setter Property='Width' Value='28'/><Setter Property='Height' Value='30'/><Setter Property='Cursor' Value='Hand'/><Setter Property='Foreground' Value='#647386'/><Setter Property='Background' Value='Transparent'/>
                 <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Border x:Name='Surface' Background='{TemplateBinding Background}' CornerRadius='5'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
                 <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#E7EEF8'/><Setter Property='Foreground' Value='#2463AE'/></Trigger>
                 <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Surface' Property='BorderBrush' Value='#6E97CB'/><Setter TargetName='Surface' Property='BorderThickness' Value='1'/></Trigger>
                 <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='delete'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter Property='Foreground' Value='#B74E4A'/><Setter TargetName='Surface' Property='Background' Value='#FFF0ED'/></MultiTrigger>
                 </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></DataTemplate.Resources>
-              <Border Padding='12,10,8,10'><Grid><Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='64'/></Grid.ColumnDefinitions>
+              <Border Padding='12,10,8,10'><Grid><Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='94'/></Grid.ColumnDefinitions>
                 <CheckBox IsChecked='{Binding IsMarked, Mode=TwoWay}' Tag='select' AutomationProperties.Name='选择文字' Width='22' Height='22' HorizontalAlignment='Left' VerticalAlignment='Top' Cursor='Hand'>
                   <CheckBox.Template><ControlTemplate TargetType='CheckBox'>
                     <Border Background='Transparent'>
@@ -216,12 +222,14 @@ namespace ScreenLine
                   <TextBlock Text='{Binding CreatedUtc, Converter={StaticResource TextTime}}' FontSize='11' Foreground='#8390A1' Margin='0,5,0,0'/>
                 </StackPanel>
                 <StackPanel Grid.Column='1' Orientation='Horizontal' VerticalAlignment='Top'>
-                  <Button Tag='copy' ToolTip='复制' AutomationProperties.Name='复制文字' Style='{StaticResource IconButton}' Margin='0,0,4,0'><Viewbox Width='16' Height='16'><Path Data='{StaticResource CopyIcon}' Stroke='{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}' StrokeThickness='1.65' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/></Viewbox></Button>
+                  <Button Tag='edit' ToolTip='编辑' AutomationProperties.Name='编辑文字' Style='{StaticResource IconButton}' Margin='0,0,2,0'><Viewbox Width='15' Height='15'><Path Data='{StaticResource EditIcon}' Stroke='{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}' StrokeThickness='1.65' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/></Viewbox></Button>
+                  <Button Tag='copy' ToolTip='复制' AutomationProperties.Name='复制文字' Style='{StaticResource IconButton}' Margin='0,0,2,0'><Viewbox Width='16' Height='16'><Path Data='{StaticResource CopyIcon}' Stroke='{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}' StrokeThickness='1.65' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/></Viewbox></Button>
                   <Button Tag='delete' ToolTip='删除' AutomationProperties.Name='删除文字' Style='{StaticResource IconButton}'><Viewbox Width='16' Height='16'><Path Data='{StaticResource TrashIcon}' Stroke='{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}' StrokeThickness='1.65' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/></Viewbox></Button>
                 </StackPanel>
               </Grid></Border>
 
             </DataTemplate>".Replace("__ASSEMBLY__", Assembly.GetExecutingAssembly().GetName().Name)
+                .Replace("__EDIT__", LightMenu.IconGeometry("edit").ToString(CultureInfo.InvariantCulture))
                 .Replace("__COPY__", LightMenu.IconGeometry("copy").ToString(CultureInfo.InvariantCulture))
                 .Replace("__TRASH__", LightMenu.IconGeometry("trash").ToString(CultureInfo.InvariantCulture))));
             List.PreviewMouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
@@ -235,15 +243,18 @@ namespace ScreenLine
             List.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent, new RoutedEventHandler(SelectionChanged));
             var listPanel = new Grid(); listPanel.Children.Add(List); listPanel.Children.Add(empty);
             Grid.SetRow(listPanel, 2); body.Children.Add(listPanel);
-            var batch = new Grid { Margin = new Thickness(18, 0, 18, 6) };
-            // 底部两枚按钮统一为 128×34 的实体按钮：全选走白底描边样式，删除所选走 danger 样式（可用=深红、禁用=浅粉），与图片篮子一致。
-            SelectAllButton = LightTheme.Button("全选", SelectAll, "select"); SelectAllButton.HorizontalAlignment = HorizontalAlignment.Left;
+            var batch = new Grid { Margin = new Thickness(16, 0, 16, 0) };
+            SelectAllButton = LightTheme.Button("全选", SelectAll, "select");
             DeleteSelectedButton = LightTheme.Button("删除所选", DeleteSelected, "danger");
-            SelectAllButton.Width = DeleteSelectedButton.Width = 128;
-            SelectAllButton.Height = DeleteSelectedButton.Height = 36;
+            SelectAllButton.Width = 88; DeleteSelectedButton.Width = 120;
+            SelectAllButton.Height = DeleteSelectedButton.Height = 32;
+            SelectAllButton.Padding = DeleteSelectedButton.Padding = new Thickness(8, 0, 8, 0);
+            SelectAllButton.HorizontalAlignment = HorizontalAlignment.Left;
             DeleteSelectedButton.HorizontalAlignment = HorizontalAlignment.Right;
-            feedback.HorizontalAlignment = HorizontalAlignment.Center; feedback.MaxWidth = 120; feedback.TextTrimming = TextTrimming.CharacterEllipsis; batch.Children.Add(feedback);
-            batch.Children.Add(SelectAllButton); batch.Children.Add(DeleteSelectedButton); Grid.SetRow(batch, 3); body.Children.Add(batch);
+            feedback.HorizontalAlignment = HorizontalAlignment.Center; feedback.MaxWidth = 170; feedback.TextTrimming = TextTrimming.CharacterEllipsis;
+            batch.Children.Add(SelectAllButton); batch.Children.Add(feedback); batch.Children.Add(DeleteSelectedButton);
+            var batchBar = new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(0, 1, 0, 0), Child = batch };
+            Grid.SetRow(batchBar, 3); body.Children.Add(batchBar);
 
             feedbackTimer.Tick += delegate { feedback.Text = "";  feedbackTimer.Stop(); };
             // 到点复核一次：期间用户撤销了删除或重新开启收集的话，条件不再成立就继续留着。
@@ -424,7 +435,20 @@ namespace ScreenLine
         }
         void OpenReader(TextItem item)
         {
-            new TextReaderWindow(item, texts.Store) { Owner = shelf, WindowStartupLocation = WindowStartupLocation.CenterScreen }.Show();
+            var reader = new TextReaderWindow(item, texts.Store, updated => texts.Update(item, updated)) { WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            reader.Show(); reader.Activate();
+            Close();
+        }
+
+        void OpenNewNote()
+        {
+            TextItem created = null;
+            var reader = new TextReaderWindow(null, texts.Store, updated =>
+            {
+                if (created == null) { if (!string.IsNullOrWhiteSpace(updated)) created = texts.Add(updated); }
+                else texts.Update(created, updated);
+            }) { WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            reader.Show(); reader.Activate();
             Close();
         }
 
@@ -438,7 +462,13 @@ namespace ScreenLine
             button.IsEnabled = false;
             try
             {
-                if ((string)button.Tag == "delete")
+                string tag = (string)button.Tag;
+                if (tag == "edit")
+                {
+                    OpenReader(item);
+                    return;
+                }
+                if (tag == "delete")
                 {
                     history.Delete(new[] { item }); ShowFeedback("已删除"); UpdateHistory();
                 }

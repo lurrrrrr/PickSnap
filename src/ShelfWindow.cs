@@ -19,7 +19,7 @@ using Forms = System.Windows.Forms;
 
 namespace ScreenLine
 {
-    internal enum ShotAction { Copy, Open, Edit, Remove, Trash, Save, Locate, RemoveLeft, RemoveRight, RemoveOthers, RemoveAll, TrashLeft, TrashRight, TrashOthers, TrashAll }
+    internal enum ShotAction { Copy, Open, Edit, Ocr, Remove, Trash, Save, Locate, RemoveLeft, RemoveRight, RemoveOthers, RemoveAll, TrashLeft, TrashRight, TrashOthers, TrashAll }
 
     internal sealed class ShelfWindow : Window
     {

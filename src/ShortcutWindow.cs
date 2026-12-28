@@ -32,7 +32,7 @@ namespace ScreenLine
         {
             Title = action + "快捷键 · PickSnap"; Width = 440; Height = 310; ResizeMode = ResizeMode.NoResize;
             FontFamily = LightTheme.UiFont; Background = LightTheme.Brush("#FFFFFF"); Foreground = LightTheme.Brush("#283343"); LightTheme.Polish(this);
-            WindowStartupLocation = WindowStartupLocation.CenterScreen; ShowInTaskbar = false; Topmost = true;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen; ShowInTaskbar = false; Topmost = false;
             FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Microsoft YaHei");
             var body = new StackPanel { Margin = new Thickness(24) };
             body.Children.Add(new TextBlock { Text = action + "快捷键", FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = LightTheme.Brush("#283343"), Margin = new Thickness(0, 0, 0, 12) });

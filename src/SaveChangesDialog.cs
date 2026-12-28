@@ -36,7 +36,7 @@ namespace ScreenLine
             AutomationProperties.SetName(close, "关闭");
             heading.Children.Add(close);
             content.Children.Add(heading);
-            content.Children.Add(new TextBlock { Text = "关闭后，未保存的标注将丢失。", FontSize = 13, Foreground = LightTheme.Brush("#65717F") });
+            content.Children.Add(new TextBlock { Text = "关闭后，未保存的标注将丢失", FontSize = 13, Foreground = LightTheme.Brush("#65717F") });
             content.Children.Add(new Border {
                 Margin = new Thickness(0, 16, 0, 22), Padding = new Thickness(12, 10, 12, 10), CornerRadius = new CornerRadius(7), Background = LightTheme.Brush("#F5F7FA"),
                 Child = new TextBlock { Text = Path.GetFileName(path), FontSize = 12, Foreground = LightTheme.Brush("#536172"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = Path.GetFileName(path) }
@@ -50,6 +50,7 @@ namespace ScreenLine
             actions.Children.Add(discard); actions.Children.Add(cancel); actions.Children.Add(save);
             content.Children.Add(actions);
             Content = LightTheme.Card(content);
+            LightTheme.EnableDrag(this);
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
             Loaded += delegate { save.Focus(); };
         }

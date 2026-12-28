@@ -25,7 +25,8 @@ namespace ScreenLine
             Width = 654; Height = 508;
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
             AllowsTransparency = true; Background = Brushes.Transparent;
-            ShowInTaskbar = false; Topmost = true;
+            ShowInTaskbar = true; Topmost = true;
+            Deactivated += delegate { Topmost = false; };
             FontFamily = LightTheme.UiFont;
             LightTheme.Polish(this);
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -37,7 +38,7 @@ namespace ScreenLine
             close.Padding = new Thickness(0); close.Tag = "quiet"; close.HorizontalAlignment = HorizontalAlignment.Right;
             System.Windows.Automation.AutomationProperties.SetName(close, "关闭外观");
             heading.Children.Add(close);
-            heading.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs args) { if (args.OriginalSource is TextBlock) DragMove(); };
+            LightTheme.EnableDrag(this);
             body.Children.Add(heading);
             var modeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 14) };
             modeRow.Children.Add(new TextBlock { Text = "界面配色", FontSize = 12, Foreground = LightTheme.Brush("#65717F"),

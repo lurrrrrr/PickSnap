@@ -57,7 +57,7 @@ namespace ScreenLine
             System.Windows.Automation.AutomationProperties.SetName(Navigation, "设置分类");
             navigation.Children.Add(Navigation);
             var rail = new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(0, 0, 1, 0), Child = navigation }; body.Children.Add(rail);
-            page.Margin = new Thickness(28, 24, 28, 24);
+            page.Margin = new Thickness(28, 20, 24, 20);
             pageScroll.Content = page;
             Grid.SetColumn(pageScroll, 1); body.Children.Add(pageScroll); root.Children.Add(body);
             feedback.Margin = new Thickness(16, 0, 0, 0); feedback.TextWrapping = TextWrapping.Wrap; feedback.TextAlignment = TextAlignment.Right;
@@ -83,42 +83,42 @@ namespace ScreenLine
             header.Children.Add(new TextBlock { Text = CurrentPage, FontSize = 24, FontWeight = FontWeights.SemiBold }); Grid.SetColumn(feedback, 1); header.Children.Add(feedback); page.Children.Add(header);
             if (CurrentPage == Pages[0])
             {
-                Description("让绳子按你的习惯出现。");
-                Switch("鼠标移到顶部时展开", "关闭后仍可通过快捷键或托盘图标显示。", () => !state.NoHoverReveal, v => controller.SetPreference(() => state.NoHoverReveal, x => state.NoHoverReveal = x, !v));
-                Choice("顶部触发范围", "只在所选区域响应，减少误展开。", new[] { "屏幕中段 · 30%～70%", "偏左区域 · 8%～40%", "整个顶边 · 0%～100%" }, state.RevealZone == "full" ? 2 : state.RevealZone == "left" ? 1 : 0, i => controller.SetPreference(() => state.RevealZone, v => state.RevealZone = v, i == 2 ? "full" : i == 1 ? "left" : "center"));
-                Choice("停留时间", "停留越久，越不容易误展开。", new[] { "快速 · 250 毫秒", "适中 · 450 毫秒", "从容 · 750 毫秒", "防误触 · 1 秒" }, state.RevealDelayMs <= 250 ? 0 : state.RevealDelayMs <= 450 ? 1 : state.RevealDelayMs <= 750 ? 2 : 3, i => controller.SetPreference(() => state.RevealDelayMs, v => state.RevealDelayMs = v, new[] { 250, 450, 750, 1000 }[i]));
-                Switch("悬停放大预览", "停在图片上时显示大图。", () => state.HoverPreview, v => controller.SetPreference(() => state.HoverPreview, x => state.HoverPreview = x, v));
+                Description("让绳子按你的习惯出现");
+                Switch("鼠标移到顶部时展开", "关闭后仍可通过快捷键或托盘图标显示", () => !state.NoHoverReveal, v => controller.SetPreference(() => state.NoHoverReveal, x => state.NoHoverReveal = x, !v));
+                Choice("顶部触发范围", "只在所选区域响应，减少误展开", new[] { "屏幕中段 · 30%～70%", "偏左区域 · 8%～40%", "整个顶边 · 0%～100%" }, state.RevealZone == "full" ? 2 : state.RevealZone == "left" ? 1 : 0, i => controller.SetPreference(() => state.RevealZone, v => state.RevealZone = v, i == 2 ? "full" : i == 1 ? "left" : "center"));
+                Choice("停留时间", "停留越久，越不容易误展开", new[] { "快速 · 250 毫秒", "适中 · 450 毫秒", "从容 · 750 毫秒", "防误触 · 1 秒" }, state.RevealDelayMs <= 250 ? 0 : state.RevealDelayMs <= 450 ? 1 : state.RevealDelayMs <= 750 ? 2 : 3, i => controller.SetPreference(() => state.RevealDelayMs, v => state.RevealDelayMs = v, new[] { 250, 450, 750, 1000 }[i]));
+                Switch("悬停放大预览", "停在图片上时显示大图", () => state.HoverPreview, v => controller.SetPreference(() => state.HoverPreview, x => state.HoverPreview = x, v));
                 var screens = WindowsNative.Screens;
                 int selected = Array.FindIndex(screens, s => s.DeviceName == state.DisplayDevice);
                 var options = new[] { "跟随鼠标" }.Concat(screens.Select((s, i) => "屏幕 " + (i + 1) + (s.Primary ? " · 主屏" : ""))).ToArray();
                 bool disconnected = !string.IsNullOrEmpty(state.DisplayDevice) && selected < 0;
                 if (disconnected) { options = options.Concat(new[] { "原屏幕（未连接）" }).ToArray(); selected = options.Length - 2; }
-                string detail = disconnected ? "原屏幕未连接，暂用主屏；重连后恢复。" : "跟随鼠标，或始终显示在固定屏幕。";
+                string detail = disconnected ? "原屏幕未连接，暂用主屏；重连后恢复" : "跟随鼠标，或始终显示在固定屏幕";
                 Choice("显示屏幕", detail, options, selected + 1, i => { if (i <= screens.Length) controller.SelectScreen(i == 0 ? null : screens[i - 1].DeviceName); });
-                Switch("开机启动", "登录 Windows 后启动 PickSnap。", () => controller.StartupEnabled, controller.SetStartup);
-                ActionRow("绳子主题与配色", "五套绳子主题，支持浅色、深色和跟随系统。", "调整外观", controller.ShowAppearance);
+                Switch("开机启动", "登录 Windows 后启动 PickSnap", () => controller.StartupEnabled, controller.SetStartup);
+                ActionRow("绳子主题与配色", "五套绳子主题，支持浅色、深色和跟随系统", "调整外观", controller.ShowAppearance);
             }
             else if (CurrentPage == Pages[1])
             {
-                Description("点击修改，按下你想使用的组合键。");
+                Description("点击修改，按下你想使用的组合键");
                 ActionRow("显示 / 收起绳子", ShortcutWindow.Label(state.ToggleModifiers, state.ToggleKey) + (controller.ToggleShortcutAvailable ? " · 已生效" : " · 未生效，请更换组合键"), "修改快捷键", () => controller.EditShortcut(true));
                 ActionRow("区域截图", ShortcutWindow.Label(state.CaptureModifiers, state.CaptureKey) + (controller.CaptureShortcutAvailable ? " · 已生效" : " · 未生效，请更换组合键"), "修改快捷键", () => controller.EditShortcut(false));
             }
             else if (CurrentPage == Pages[2])
             {
-                Description("选择要收集的内容，也可以随时从托盘开关。");
-                Switch("收集图片", "系统截图和复制的图片会自动挂上绳子。", () => controller.Captures.CollectClipboard, controller.SetClipboardImages);
-                Switch("收集文字", "保留最近 100 条复制的文字。", () => controller.Texts.CollectClipboard, controller.SetClipboardText);
-                Switch("自动清理 7 天前的旧图", "超过 7 天未修改的图片会移入回收站。", () => state.AutoPurge, controller.SetAutoPurge);
+                Description("选择要收集的内容，也可以随时从托盘开关");
+                Switch("收集图片", "系统截图和复制的图片会自动挂上绳子", () => controller.Captures.CollectClipboard, controller.SetClipboardImages);
+                Switch("收集文字", "保留最近 100 条复制的文字", () => controller.Texts.CollectClipboard, controller.SetClipboardText);
+                Switch("自动清理 7 天前的旧图", "超过 7 天未修改的图片会移入回收站", () => state.AutoPurge, controller.SetAutoPurge);
                 ActionRow("收集文件夹", controller.Gallery.Store.Inbox, "打开文件夹", () => WindowsShell.OpenInbox(controller.Gallery.Store));
             }
             else
             {
-                Description("PickSnap 的版本与应用管理。");
+                Description("PickSnap 的版本与应用管理");
                 BuildUpdateCard();
-                ActionRow("版本说明与手动下载", "在 GitHub 查看正式版本与更新说明。", "打开发布页", () => Process.Start(new ProcessStartInfo(AppUpdates.Repository + "/releases/latest") { UseShellExecute = true }));
-                ActionRow("桌面快捷方式", "在桌面添加 PickSnap 图标。", "创建快捷方式", controller.RebuildShortcut, null, "桌面快捷方式已创建");
-                ActionRow("卸载 PickSnap", "移除程序，可选择保留图片和设置。", "卸载选项", controller.Uninstall, "danger");
+                ActionRow("版本说明与手动下载", "在 GitHub 查看正式版本与更新说明", "打开发布页", () => Process.Start(new ProcessStartInfo(AppUpdates.Repository + "/releases/latest") { UseShellExecute = true }));
+                ActionRow("桌面快捷方式", "在桌面添加 PickSnap 图标", "创建快捷方式", controller.RebuildShortcut, null, "桌面快捷方式已创建");
+                ActionRow("卸载 PickSnap", "移除程序，可选择保留图片和设置", "卸载选项", controller.Uninstall, "danger");
             }
             pageScroll.ScrollToTop();
         }
@@ -149,7 +149,7 @@ namespace ScreenLine
             updateProgress.Visibility = checking ? Visibility.Visible : Visibility.Collapsed;
             ViewUpdateButton.Visibility = result.Phase == UpdateCheckPhase.Available ? Visibility.Visible : Visibility.Collapsed;
         }
-        void Description(string value) { page.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 21, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(0, 0, 0, 20) }); }
+        void Description(string value) { page.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 20, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(0, 0, 0, 14) }); }
         void SetFeedback(string message) { feedback.Text = message; feedback.Visibility = Visibility.Visible; }
         void Try(Action action, string success = null) { try { action(); if (success != null) SetFeedback(success); feedback.Foreground = LightTheme.Brush("#65717F"); } catch (Exception error) { controller.Gallery.Store.Log(error); SetFeedback(error.Message); feedback.Foreground = LightTheme.Brush("#B74E4A"); } }
         void Switch(string title, string detail, Func<bool> read, Action<bool> change)
@@ -190,7 +190,7 @@ namespace ScreenLine
             var labels = new StackPanel { Margin = new Thickness(0, 4, 20, 4) }; labels.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold });
             if (!string.IsNullOrEmpty(detail)) labels.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 20, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(0, 4, 0, 0) });
             row.Children.Add(labels); control.VerticalAlignment = VerticalAlignment.Center; control.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(control, 1); row.Children.Add(control);
-            row.MinHeight = 48; page.Children.Add(new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 0, 8), Child = row });
+            row.MinHeight = 44; page.Children.Add(new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 6, 16, 6), Margin = new Thickness(0, 0, 0, 7), Child = row });
         }
     }
 }
