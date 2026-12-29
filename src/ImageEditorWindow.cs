@@ -21,7 +21,7 @@ namespace ScreenLine
         readonly StateStore store;
         readonly Func<string, Task> saved;
         readonly Action copied;
-        readonly Action<string, Window> ocr;
+        readonly Action<string, byte[], Window> ocr;
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 96 * 1024 * 1024 };
         readonly TextBlock failureTitle = new TextBlock { Text = "正在打开图片…", Foreground = LightTheme.Brush("#283343"), FontSize = 16, FontWeight = FontWeights.SemiBold };
         readonly TextBlock failure = new TextBlock { Foreground = LightTheme.Brush("#65717F"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), LineHeight = 21 };
@@ -36,7 +36,7 @@ namespace ScreenLine
         internal BitmapSource ReturnPicture;
         public string ImagePath { get; private set; }
 
-        public ImageEditorWindow(string path, StateStore store, Func<string, Task> saved, Action copied, Action<string, Window> ocr = null)
+        public ImageEditorWindow(string path, StateStore store, Func<string, Task> saved, Action copied, Action<string, byte[], Window> ocr = null)
         {
             ImagePath = path;
             this.store = store;
@@ -160,8 +160,33 @@ namespace ScreenLine
                 action = request["action"] as string;
                 if (action == "ready") { initialized.TrySetResult(true); return; }
                 if (action == "dirty") { dirty = (bool)request["value"]; return; }
-                if (action == "ocr") { if (ocr != null) ocr(ImagePath, this); return; }
-                if (action == "error") { ShowFailure(new InvalidOperationException(request["detail"] as string)); return; }
+                if (action == "actionFailed") { if (saveForClose != null) saveForClose.TrySetResult(false); return; }
+                if (action == "ocr")
+                {
+                    if (ocr != null)
+                    {
+                        string data = request.ContainsKey("data") ? request["data"] as string : null;
+                        byte[] bytes = null;
+                        if (!string.IsNullOrEmpty(data))
+                        {
+                            bool decodeFailed = false;
+                            try { bytes = await Task.Run(() => ImageEditFiles.Decode(data)); }
+                            catch (Exception decodeError)
+                            {
+                                store.Log(decodeError);
+                                decodeFailed = true;
+                            }
+                            if (decodeFailed)
+                            {
+                                if (!closed) await Browser.ExecuteScriptAsync("window.completeAction(" + json.Serialize(new { success = false, saved = false, message = "无法解析当前画面用于识别，请保存后重试", name = Path.GetFileName(ImagePath) }) + ");");
+                                return;
+                            }
+                        }
+                        if (!closed) ocr(ImagePath, bytes, this);
+                    }
+                    return;
+                }
+                if (action == "error") { if (saveForClose != null) saveForClose.TrySetResult(false); ShowFailure(new InvalidOperationException(request["detail"] as string)); return; }
                 if (busy || (action != "save" && action != "saveAs" && action != "copy")) return;
                 closeAfterSave = action == "save" && request.ContainsKey("closeAfterSave") && (bool)request["closeAfterSave"];
                 busy = true;
@@ -218,13 +243,14 @@ namespace ScreenLine
             {
                 store.Log(error);
                 success = false;
-                message = didSave && closeAfterSave ? "图片已保存，但复制未完成，请点击复制重试。" : action == "copy" ? "复制未完成，请重试。" : "保存未完成，请确认文件未被其他程序占用。";
+                bool isOcr = action == "ocr" || (string.IsNullOrEmpty(action) && args.WebMessageAsJson != null && args.WebMessageAsJson.Contains("\"action\":\"ocr\""));
+                message = didSave && closeAfterSave ? "图片已保存，但复制未完成，请点击复制重试。" : action == "copy" ? "复制未完成，请重试。" : isOcr ? "识别未完成，请缩小画面或保存后重试。" : "保存未完成，请确认文件未被其他程序占用。";
             }
             busy = false;
             if (closed) return;
             await Browser.ExecuteScriptAsync("window.completeAction(" + json.Serialize(new { success, saved = didSave, message, name = Path.GetFileName(ImagePath) }) + ");");
             if (saveForClose != null && action == "save") saveForClose.TrySetResult(success);
-            if (success && closeAfterSave) Close();
+            if (success && closeAfterSave) { dirty = false; Close(); }
         }
 
         public async Task<bool> ConfirmClose()
@@ -256,8 +282,11 @@ namespace ScreenLine
                     try
                     {
                         var bounds = json.Deserialize<double[]>(await Browser.ExecuteScriptAsync("window.imageBounds()"));
-                        ReturnPicture = await Task.Run(() => PinnedImageWindow.ReadPicture(ImagePath));
-                        ReturnBounds = new Rect(Browser.PointToScreen(new Point(bounds[0], bounds[1])), Browser.PointToScreen(new Point(bounds[0] + bounds[2], bounds[1] + bounds[3])));
+                        if (bounds != null && bounds.Length == 4 && bounds[2] > 0 && bounds[3] > 0)
+                        {
+                            ReturnPicture = await Task.Run(() => PinnedImageWindow.ReadPicture(ImagePath));
+                            ReturnBounds = new Rect(Browser.PointToScreen(new Point(bounds[0], bounds[1])), Browser.PointToScreen(new Point(bounds[0] + bounds[2], bounds[1] + bounds[3])));
+                        }
                     }
                     catch (Exception error) { store.Log(error); }
                 }

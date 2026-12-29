@@ -32,7 +32,7 @@ try {
         foreach ($process in $running) { $active = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue; if ($active -and -not $active.WaitForExit(10000)) { throw 'PickSnap 仍在运行。请先保存图片并退出，再重新卸载。' } }
     }
     $preserved = $null
-    if ($Mode -eq 'KeepData' -and (Test-Path -LiteralPath $dataPath)) { $preserved = Move-PickSnapData $dataPath $appRoot $cacheRoot }
+    if ($Mode -eq 'KeepData' -and $installed -and (Test-Path -LiteralPath $dataPath)) { $preserved = Move-PickSnapData $dataPath $appRoot $cacheRoot }
     if ($Mode -eq 'RemoveAll' -and (Test-Path -LiteralPath $dataPath)) { Assert-PickSnapTree $dataPath $appRoot; Remove-Item -LiteralPath $dataPath -Recurse -Force -ErrorAction Stop }
     if ($installed) {
         foreach ($child in @(Get-ChildItem -LiteralPath $appRoot -Force)) { Assert-PickSnapTree $child.FullName $appRoot; Remove-Item -LiteralPath $child.FullName -Recurse -Force -ErrorAction Stop }
@@ -46,7 +46,7 @@ try {
     $keyPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PickSnap'
     $registered = Get-ItemProperty -LiteralPath $keyPath -ErrorAction SilentlyContinue
     if ($installed -and $registered -and $registered.InstallLocation -eq $appRoot) { Remove-Item -LiteralPath $keyPath -Recurse -Force }
-    $note = if ($preserved) { "图片、文字与设置已保留到：`n$preserved`n`n如原先已有暂存，已另外保存在 Backups 中。" } elseif ($Mode -eq 'RemoveAll') { '当前数据已删除，其他暂存和备份没有改动。' } else { '当前没有需要处理的数据，其他暂存与备份没有改动。' }
+    $note = if ($preserved) { "图片、文字与设置已保留到：`n$preserved`n`n如原先已有暂存，已另外保存在 Backups 中。" } elseif (-not $installed -and $Mode -eq 'KeepData' -and (Test-Path -LiteralPath $dataPath)) { "便携模式下，图片、文字与设置已保留在当前目录：`n$dataPath`n`n移除程序时请保留 data 文件夹；若改用标准安装，安装后将 data 复制到安装目录即可继续使用。" } elseif ($Mode -eq 'RemoveAll') { '当前数据已删除，其他暂存和备份没有改动。' } else { '当前没有需要处理的数据，其他暂存与备份没有改动。' }
     if ($installed) { Show-Result ("程序已卸载。`n`n" + $note) } else { Show-Result ("PickSnap 已退出。请删除以下文件夹完成移除：`n$appRoot`n`n" + $note) }
 }
 catch { Show-Result ("卸载未完成：" + $_.Exception.Message + "`n`n请保留当前目录和数据，修复后重试。") 'Warning'; exit 1 }

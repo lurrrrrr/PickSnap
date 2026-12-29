@@ -76,6 +76,7 @@ namespace ScreenLine
             { "#D4E6FC", "#2C4666" }, { "#6FA3E0", "#527EB2" }, { "#13427E", "#B0D4FB" },
             { "#BFD9FA", "#1C2E42" }, { "#4B86CC", "#466E9E" }, { "#0E3363", "#7AB2EE" },
             { "#CBD5E1", "#475569" },
+            { "#F7FAFE", "#263140" }, { "#E2ECF8", "#34465C" },
         };
 
         static bool dark;
@@ -310,6 +311,27 @@ namespace ScreenLine
             window.Width = Math.Min(window.Width, screen.WorkingArea.Width / scale - 24);
             window.MaxHeight = Math.Max(120, screen.WorkingArea.Height / scale - 24);
             window.Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        }
+        // 尺寸按鼠标所在屏计算时，定位也对齐到同一块屏的工作区中央；若有 Owner 则让位于 CenterOwner。
+        public static void CenterOnPointerScreen(Window window)
+        {
+            var screen = WindowsNative.ScreenAtPointer();
+            double scale = WindowsNative.MonitorScale(screen);
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            Action position = delegate
+            {
+                if (window.Owner != null) return;
+                double areaLeft = screen.WorkingArea.Left / scale;
+                double areaTop = screen.WorkingArea.Top / scale;
+                double areaWidth = screen.WorkingArea.Width / scale;
+                double areaHeight = screen.WorkingArea.Height / scale;
+                double w = window.ActualWidth > 0 ? window.ActualWidth : window.Width;
+                double h = window.ActualHeight > 0 ? window.ActualHeight : (double.IsNaN(window.Height) ? 420 : window.Height);
+                window.Left = Math.Max(areaLeft + 8, Math.Min(areaLeft + areaWidth - w - 8, areaLeft + (areaWidth - w) / 2));
+                window.Top = Math.Max(areaTop + 8, Math.Min(areaTop + areaHeight - h - 8, areaTop + (areaHeight - h) / 2));
+            };
+            window.SourceInitialized += delegate { position(); };
+            window.Loaded += delegate { position(); };
         }
         // 无边框弹窗统一支持在非交互空白区拖动，避免遮挡屏幕内容时无法移开。
         public static void EnableDrag(Window window)

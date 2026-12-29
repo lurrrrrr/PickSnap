@@ -43,6 +43,9 @@ namespace ScreenLine
         // 用它说明「上次确认过你已是最新版」，而不是把所有失败都说成连接不上。
         public string LastConfirmedVersion { get; set; }
         public string LastConfirmedAt { get; set; }
+        public string LastUpdateCheckUtc { get; set; }
+        public string LastUpdateAttemptUtc { get; set; }
+        public string LastUpdateError { get; set; }
         public uint CaptureModifiers { get; set; }
         public uint CaptureKey { get; set; }
         // 旧图自动清理：首次使用默认开启，已有设置保持原选择。收集文件夹内的过期副本进回收站。
@@ -161,7 +164,16 @@ namespace ScreenLine
             if (State.Collection == null) State.Collection = new List<string>();
             if (State.Texts == null) State.Texts = new List<TextItem>();
             if (State.CardOffsets == null) State.CardOffsets = new Dictionary<string, double>();
+            State.Images.RemoveAll(string.IsNullOrEmpty);
+            State.Collection.RemoveAll(string.IsNullOrEmpty);
             State.Texts.RemoveAll(item => item == null || item.Content == null);
+            // 保护置顶上限不变量：即使旧存档或手工修改超过 MaxPinned，也只保留前 MaxPinned 条置顶。
+            int pinnedCount = 0;
+            foreach (var text in State.Texts)
+            {
+                if (!text.IsPinned) continue;
+                if (++pinnedCount > TextCollection.MaxPinned) text.IsPinned = false;
+            }
             if (string.IsNullOrEmpty(State.DataRoot))
             {
                 foreach (string path in State.Collection.Concat(State.Images).Where(p => !string.IsNullOrEmpty(p)))
@@ -259,6 +271,12 @@ namespace ScreenLine
                 if (PropertyChanged != null) PropertyChanged(this, new System.ComponentModel.PropertyChangedEventArgs("CreatedUtc"));
             }
         }
+        bool pinned;
+        public bool IsPinned
+        {
+            get { return pinned; }
+            set { if (pinned == value) return; pinned = value; if (PropertyChanged != null) PropertyChanged(this, new System.ComponentModel.PropertyChangedEventArgs("IsPinned")); }
+        }
         bool marked;
         [System.Web.Script.Serialization.ScriptIgnore]
         public bool IsMarked
@@ -271,11 +289,14 @@ namespace ScreenLine
 
     internal sealed class TextCollection
     {
+        public const int MaxItems = 100;
+        public const int MaxPinned = 50;
         public readonly StateStore Store;
+        public readonly TextEditHistory History;
         public List<TextItem> Items { get { return Store.State.Texts; } }
         public event Action Changed;
 
-        public TextCollection(StateStore store) { Store = store; }
+        public TextCollection(StateStore store) { Store = store; History = new TextEditHistory(this); }
 
         public bool CollectClipboard
         {
@@ -289,6 +310,54 @@ namespace ScreenLine
                 catch { Store.State.CollectTextClipboard = previous; throw; }
                 if (Changed != null) Changed();
             }
+        }
+
+        void TrimToLimit(HashSet<string> protectedIds = null)
+        {
+            // 先收敛置顶数量到 MaxPinned，保证未置顶淘汰位永远存在且总数严格不超过 MaxItems。
+            int pinnedCount = Items.Count(i => i.IsPinned);
+            if (pinnedCount > MaxPinned)
+            {
+                for (int i = Items.Count - 1; i >= 0 && pinnedCount > MaxPinned; i--)
+                {
+                    if (!Items[i].IsPinned) continue;
+                    if (protectedIds != null && protectedIds.Contains(Items[i].Id)) continue;
+                    Items[i].IsPinned = false;
+                    pinnedCount--;
+                }
+            }
+            while (Items.Count > MaxItems)
+            {
+                int victim = Items.FindLastIndex(i => !i.IsPinned && (protectedIds == null || !protectedIds.Contains(i.Id)));
+                if (victim < 0) victim = Items.FindLastIndex(i => protectedIds == null || !protectedIds.Contains(i.Id));
+                if (victim < 0) break;
+                Items.RemoveAt(victim);
+            }
+        }
+
+        public bool TogglePin(TextItem item)
+        {
+            if (item == null || !Items.Contains(item)) return false;
+            bool previous = item.IsPinned;
+            if (!previous && Items.Count(i => i.IsPinned) >= MaxPinned) return false;
+            item.IsPinned = !previous;
+            try { Store.Save(); }
+            catch { item.IsPinned = previous; throw; }
+            if (Changed != null) Changed();
+            return true;
+        }
+
+        public TextItem AddNew(string content)
+        {
+            if (string.IsNullOrWhiteSpace(content)) return null;
+            var previous = Items.ToArray();
+            var added = new TextItem { Id = Guid.NewGuid().ToString("N"), Content = content, CreatedUtc = DateTime.UtcNow };
+            Items.Insert(0, added);
+            TrimToLimit(new HashSet<string> { added.Id });
+            try { Store.Save(); }
+            catch { Items.Clear(); Items.AddRange(previous); throw; }
+            if (Changed != null) Changed();
+            return added;
         }
 
         public TextItem Add(string content)
@@ -313,27 +382,24 @@ namespace ScreenLine
             var previous = Items.ToArray();
             var added = new TextItem { Id = Guid.NewGuid().ToString("N"), Content = content, CreatedUtc = DateTime.UtcNow };
             Items.Insert(0, added);
-            // 文字信封自动修剪：剪贴板文字是零碎内容，只保留最近 100 条，
-            // 避免 state.json 随长期使用无限膨胀；篮子里的图片是用户文件，不做任何自动清理。
-            while (Items.Count > 100) Items.RemoveAt(Items.Count - 1);
+            // 文字信封自动修剪：剪贴板文字是零碎内容，只保留最近 100 条（置顶便签保留）。
+            TrimToLimit(new HashSet<string> { added.Id });
             try { Store.Save(); }
             catch { Items.Clear(); Items.AddRange(previous); throw; }
             if (Changed != null) Changed();
             return added;
         }
 
-        public void Update(TextItem item, string updated)
+        public bool Update(TextItem item, string updated)
         {
-            if (item == null) return;
-            if (string.IsNullOrWhiteSpace(updated)) { Remove(item); return; }
-            bool reinserted = !Items.Contains(item);
-            if (!reinserted && item.Content == updated) return;
+            if (item == null || string.IsNullOrWhiteSpace(updated) || !Items.Contains(item)) return false;
+            if (item.Content == updated) return true;
             string previous = item.Content;
             item.Content = updated;
-            if (reinserted) Items.Insert(0, item);
             try { Store.Save(); }
-            catch { item.Content = previous; if (reinserted) Items.Remove(item); throw; }
+            catch { item.Content = previous; throw; }
             if (Changed != null) Changed();
+            return true;
         }
 
         public void Remove(TextItem item)
@@ -376,18 +442,35 @@ namespace ScreenLine
             return removed;
         }
 
-        public void Restore(List<KeyValuePair<int, TextItem>> removed)
+        public List<TextItem> Restore(List<KeyValuePair<int, TextItem>> removed)
         {
-            if (removed == null || removed.Count == 0) return;
+            var retained = new List<TextItem>();
+            if (removed == null || removed.Count == 0) return retained;
             var previous = Items.ToArray();
+            var previousPins = removed.ToDictionary(pair => pair.Value, pair => pair.Value.IsPinned);
+            var protectedIds = new HashSet<string>(removed.Select(pair => pair.Value.Id));
+            int pinnedCount = Items.Count(i => i.IsPinned);
             foreach (var entry in removed.OrderBy(pair => pair.Key))
             {
+                if (entry.Value.IsPinned)
+                {
+                    if (pinnedCount >= MaxPinned) entry.Value.IsPinned = false;
+                    else pinnedCount++;
+                }
                 int index = Math.Max(0, Math.Min(Items.Count, entry.Key));
                 Items.Insert(index, entry.Value);
             }
+            TrimToLimit(protectedIds);
             try { Store.Save(); }
-            catch { Items.Clear(); Items.AddRange(previous); throw; }
+            catch
+            {
+                Items.Clear(); Items.AddRange(previous);
+                foreach (var pair in previousPins) pair.Key.IsPinned = pair.Value;
+                throw;
+            }
+            foreach (var entry in removed) if (Items.Contains(entry.Value)) retained.Add(entry.Value);
             if (Changed != null) Changed();
+            return retained;
         }
     }
 
@@ -406,6 +489,14 @@ namespace ScreenLine
         internal TextEditHistory(TextCollection texts) { this.texts = texts; }
         internal int PendingCount { get { var batch = batches.LastOrDefault(b => b.Pending.Count > 0); return batch == null ? 0 : batch.Pending.Count; } }
         internal bool CanRedo { get { return redo.Count > 0; } }
+        internal string[] NextRedoIds() { return redo.Count == 0 ? new string[0] : redo.Peek().Items.Select(i => i.Id).ToArray(); }
+        internal void Forget(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            foreach (var batch in batches) batch.Pending.RemoveAll(item => item.Id == id);
+            batches.RemoveAll(b => b.Pending.Count == 0);
+            if (redo.Any(r => r.Items.Any(i => i.Id == id))) redo.Clear();
+        }
         internal void Delete(TextItem[] items)
         {
             var batch = new Batch { Order = texts.Items.ToArray() };
@@ -429,10 +520,10 @@ namespace ScreenLine
                 int index = next != null ? working.IndexOf(next) : previous != null ? working.IndexOf(previous) + 1 : working.Count;
                 working.Insert(index, item); restore.Add(new KeyValuePair<int, TextItem>(index, item));
             }
-            texts.Restore(restore);
+            var retained = texts.Restore(restore);
             foreach (var item in items) batch.Pending.Remove(item);
-            redo.Push(new Recovery { Batch = batch, Items = restore.Select(p => p.Value).ToArray() });
-            return restore.Count;
+            if (retained.Count > 0) redo.Push(new Recovery { Batch = batch, Items = retained.ToArray() });
+            return retained.Count;
         }
         internal int Redo()
         {
@@ -935,12 +1026,22 @@ namespace ScreenLine
         public void Add(string path, ImageContent image)
         {
             if (Contains(path)) return;
+            var prevItems = Items.ToArray();
+            var prevCollected = Collected.ToArray();
             var item = Collected.FirstOrDefault(i => FileRules.SameFile(i.Path, path));
             if (item == null) { item = new CaptureItem(path, image); Collected.Add(item); }
             else if (item.Image != image) { item.Image = image.ForFile(path); item.Written = File.GetLastWriteTimeUtc(path); }
             Items.Add(item);
             if (Items.Count > 50) Items.RemoveAt(0);
-            Save();
+            try { Save(); }
+            catch
+            {
+                Items.Clear(); Items.AddRange(prevItems);
+                Collected.Clear(); Collected.AddRange(prevCollected);
+                Store.State.Images = Items.Select(i => i.Path).ToList();
+                Store.State.Collection = Collected.Select(i => i.Path).ToList();
+                throw;
+            }
             Notify();
         }
 

@@ -130,7 +130,7 @@ namespace ScreenLine
         // 换屏分两步走：先收起、等一小会儿再移动、再展开。跨屏缩放比不同，窗口尺寸会突变，
         // 收着移动就看不见那一跳。180ms 足够收起动画走完，又不至于让人觉得卡。
         readonly DispatcherTimer displaySwitch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(230) };
-        bool displaySwitchShown;
+        bool displaySwitchShown, allowInFullscreen;
         // 拖夹子到视口边缘时的自动滚动方向（-1 向左 / 1 向右 / 0 不滚）；按渲染帧积分推进，保持顺滑。
         int dragScrollDirection;
         // 刚放下夹子后不再吸附，避免视图自己挪动。
@@ -162,9 +162,13 @@ namespace ScreenLine
         {
             get
             {
-                // 信封没摆出来时的退路：贴屏幕右上、落在绳子下方，别压在绳带上。
+                // 信封没摆出来或尚未完成布局时的退路：贴屏幕右上、落在绳子下方，别压在绳带上。
                 if (!TextButton.IsVisible) return new Point(Display.WorkingArea.Right - 80, Display.WorkingArea.Top + 236 * WindowsNative.MonitorScale(Display));
-                var point = textCounter.PointToScreen(new Point(textCounter.ActualWidth / 2, textCounter.ActualHeight + 4));
+                FrameworkElement anchor = textCounter.IsVisible && PresentationSource.FromVisual(textCounter) != null
+                    ? (FrameworkElement)textCounter
+                    : PresentationSource.FromVisual(TextButton) != null ? (FrameworkElement)TextButton : null;
+                if (anchor == null) return new Point(Display.WorkingArea.Right - 80, Display.WorkingArea.Top + 236 * WindowsNative.MonitorScale(Display));
+                var point = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, anchor.ActualHeight + 4));
                 point.Y -= slide.Y * WindowsNative.MonitorScale(Display);
                 return point;
             }
@@ -379,6 +383,7 @@ namespace ScreenLine
                 closing = true;
                 WindowsNative.RemoveMouseHook(mouseHook);
                 scrollHover.Stop(); trackingScrollHover = false;
+                arrowHover.Stop(); displaySwitch.Stop();
                 Preview.Dispose();
                 foreach (var pin in pins.Values.ToArray()) pin.Close();
                 pointer.Stop();
@@ -493,11 +498,13 @@ namespace ScreenLine
                     var mounted = card;
                     card.Grip.PreviewMouseLeftButtonDown += delegate { BeginCardDrag(mounted); };
                     card.Grip.PreviewMouseMove += CardDragMove;
+                    card.Grip.LostMouseCapture += delegate { if (dragCard == mounted) EndCardDrag(mounted); };
                     // 抬起瞬间自己判断是不是拖动过：不依赖 Button.Click——拖动过程中要 CaptureMouse/
                     // ReleaseMouseCapture，按钮内部的 Click 判定（依赖 IsMouseCaptured）并不可靠。
                     card.Grip.PreviewMouseLeftButtonUp += delegate { EndCardDrag(mounted); GripClick(mounted); };
                     cards.Add(item.Path, card);
                     content.Children.Add(card);
+                    if (pendingDirectPins.Contains(item.Path)) card.DetachPhoto();
                 }
                 bool changed = card.UpdateImage();
                 PinnedImageWindow pinnedImage;
@@ -524,6 +531,20 @@ namespace ScreenLine
         internal int RopeCapacity { get { return Math.Max(FitCount * 2, 24); } }
 
         bool trimming;
+        readonly HashSet<string> pendingDirectPins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        internal void PrepareDirectPin(string path) { if (!string.IsNullOrEmpty(path)) pendingDirectPins.Add(path); }
+        internal void ClearDirectPin(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            pendingDirectPins.Remove(path);
+            ShotCard card;
+            if (cards.TryGetValue(path, out card) && card.Detached && !pins.ContainsKey(path) && !card.IsDisposed)
+            {
+                card.Detached = false;
+                card.ResetClip();
+                LayoutCards();
+            }
+        }
 
         // 绳子还能再挂几张（容量减去当前挂着的数量）；图片篮子据此限制一次挂上的数量。
         internal int RoomForHanging()
@@ -722,6 +743,7 @@ namespace ScreenLine
             UpdateDragEdgeScroll();
         }
 
+        readonly Dictionary<ShotCard, double> dragRipples = new Dictionary<ShotCard, double>();
         // 把夹子放到光标位置：允许两端各越出视口 72px（约半个夹子留在屏外），但左侧不出内容起点
         // 左端到达零点时平移内容原点，继续为拖动腾出空间。
         void ApplyDragPosition()
@@ -732,11 +754,30 @@ namespace ScreenLine
             double viewLeft = viewport.HorizontalOffset;
             double viewRight = Math.Min(content.Width, viewLeft + viewport.ViewportWidth);
             double wanted = Math.Max(Math.Max(8, viewLeft - 72), Math.Min(local.X - dragGrab, Math.Max(viewLeft - 72, viewRight - CardWidth + 72)));
+            double delta = wanted - dragCard.MountX;
             // 超过 6px 才算真的拖动：鼠标按下时的轻微手抖（1~2px 很常见）不应把「单击夹子钉到桌面」吞掉。
-            if (Math.Abs(wanted - dragCard.MountX) > 6) dragMoved = true;
+            if (Math.Abs(delta) > 6) dragMoved = true;
             dipCenter = wanted + CardWidth / 2;
             dragCard.Place(wanted, true);
             dragCard.Frame(0, ropeMotion.Position, LineWidth, viewport.HorizontalOffset, viewport.ActualWidth);
+            if (dragMoved && Math.Abs(delta) > 1)
+            {
+                double now = clock.Elapsed.TotalSeconds;
+                double dir = Math.Sign(delta);
+                foreach (var other in cards.Values)
+                {
+                    if (other == dragCard || other.Flying || other.Detached) continue;
+                    if (Math.Abs(other.MountX - wanted) < CardStep * 1.1)
+                    {
+                        double last;
+                        if (!dragRipples.TryGetValue(other, out last) || now - last > 0.28)
+                        {
+                            dragRipples[other] = now;
+                            other.Nudge(dir * 0.28);
+                        }
+                    }
+                }
+            }
             StartRendering();
         }
 
@@ -776,11 +817,15 @@ namespace ScreenLine
         void EndCardDrag(ShotCard card)
         {
             if (dragCard != card) return;
+            bool wasMoved = dragMoved;
+            dragCard = null;
+            dragMoved = false;
+            dragRipples.Clear();
             dragScrollDirection = 0; suppressSnap = true;
+            peekUntil = DateTime.UtcNow.AddSeconds(2);
             Panel.SetZIndex(card, 0);
             card.Grip.ReleaseMouseCapture();
-            dragCard = null;
-            if (!dragMoved) return;
+            if (!wasMoved) return;
             suppressGripClick = card;
             StartRendering();
             manualOffsets[card.Item.Path] = card.MountX;
@@ -997,7 +1042,7 @@ namespace ScreenLine
         {
             if (!gallery.Store.State.CollectClipboard) return;
             ShotCard card;
-            if (!Revealed || !cards.TryGetValue(item.Path, out card) || card.Flying) return;
+            if (!Revealed || !cards.TryGetValue(item.Path, out card) || card.Flying || card.Detached) return;
             peekUntil = DateTime.UtcNow.AddSeconds(2);
             PlayFlight(new ShotFlight(Display, card, card.PhotoRect(), false, BasketReceived, null, delegate
             {
@@ -1079,14 +1124,14 @@ namespace ScreenLine
             Rect origin = card.PhotoRect();
             card.OpenClip();
             awaySince = DateTime.MaxValue;
+            PinnedImageWindow window = null;
             try
             {
                 var picture = Task.Run(() => PinnedImageWindow.ReadPicture(card.Item.Path));
                 await Task.Delay(70);
                 var image = await picture;
                 if (closing || card.IsDisposed) return;
-                var window = new PinnedImageWindow(card.Item, origin, card.VisualTilt, image, Appearance, card.ColorIndex);
-                pins.Add(card.Item.Path, window);
+                window = new PinnedImageWindow(card.Item, origin, card.VisualTilt, image, Appearance, card.ColorIndex, act);
                 window.Closed += delegate
                 {
                     pins.Remove(card.Item.Path);
@@ -1098,26 +1143,100 @@ namespace ScreenLine
                     var bounds = window.ReturnBounds;
                     MoveToDisplay();
                     Reveal(true, false, 3, true);
+                    if (!Revealed || WindowsNative.FullScreen(Display, Handle)) { card.Land(); LayoutCards(); return; }
                     LayoutCards();
                     SettleScrollFor(card);
                     PlayFlight(new ShotFlight(Display, card, bounds, false, card.Land, window.Picture));
                 };
+                pins.Add(card.Item.Path, window);
                 card.DetachPhoto();
                 if (RopeStatusChanged != null) RopeStatusChanged();
                 ropeMotion.Velocity -= 10;
                 LayoutCards();
                 window.Show();
             }
-            catch (Exception error) { gallery.Store.Log(error); card.ResetClip(); }
+            catch (Exception error)
+            {
+                gallery.Store.Log(error);
+                if (window != null) { pins.Remove(card.Item.Path); try { window.Close(); } catch { } }
+                if (!card.IsDisposed) { card.Detached = false; card.ResetClip(); LayoutCards(); }
+            }
+        }
+
+        public async Task PinItemDirectly(string path, Rect screenRect)
+        {
+            ShotCard card;
+            bool preDetached = !string.IsNullOrEmpty(path) && pendingDirectPins.Remove(path);
+            if (string.IsNullOrEmpty(path) || !cards.TryGetValue(path, out card)) return;
+            if (card.Releasing || card.Flying || (card.Detached && !preDetached)) return;
+            PinnedImageWindow window = null;
+            try
+            {
+                var image = await Task.Run(() => PinnedImageWindow.ReadPicture(card.Item.Path));
+                if (closing || card.IsDisposed) return;
+                window = new PinnedImageWindow(card.Item, screenRect, 0, image, Appearance, card.ColorIndex, act, true);
+                window.Closed += delegate
+                {
+                    pins.Remove(card.Item.Path);
+                    if (closing || card.IsDisposed) return;
+                    card.Detached = false;
+                    card.ResetClip();
+                    card.BeginFlight();
+                    if (RopeStatusChanged != null) RopeStatusChanged();
+                    var bounds = window.ReturnBounds;
+                    MoveToDisplay();
+                    Reveal(true, false, 3, true);
+                    if (!Revealed || WindowsNative.FullScreen(Display, Handle)) { card.Land(); LayoutCards(); return; }
+                    LayoutCards();
+                    SettleScrollFor(card);
+                    PlayFlight(new ShotFlight(Display, card, bounds, false, card.Land, window.Picture));
+                };
+                pins.Add(card.Item.Path, window);
+                if (!card.Detached) card.DetachPhoto();
+                if (RopeStatusChanged != null) RopeStatusChanged();
+                LayoutCards();
+                window.Show();
+            }
+            catch (Exception error)
+            {
+                gallery.Store.Log(error);
+                if (window != null) { pins.Remove(card.Item.Path); try { window.Close(); } catch { } }
+                if (!card.IsDisposed) { card.Detached = false; card.ResetClip(); LayoutCards(); }
+            }
         }
 
         public void Reveal(bool shown, bool pin, double seconds, bool quiet = false)
         {
-            pinned = pin;
+            bool isFullScreen = shown && Display != null && WindowsNative.FullScreen(Display, Handle);
+            if (shown && !pin && isFullScreen)
+            {
+                if (quiet && seconds > 0) { pinned = false; peekUntil = DateTime.UtcNow; }
+                return;
+            }
+            if (shown && pin && isFullScreen) allowInFullscreen = true;
+            if (!shown) allowInFullscreen = false;
+            if (shown == Revealed)
+            {
+                if (shown)
+                {
+                    if (pin) pinned = true;
+                    else if (quiet && seconds > 0)
+                    {
+                        pinned = false;
+                        peekUntil = DateTime.UtcNow.AddSeconds(seconds);
+                    }
+                    else
+                    {
+                        var nextPeek = DateTime.UtcNow.AddSeconds(seconds);
+                        if (nextPeek > peekUntil) peekUntil = nextPeek;
+                    }
+                    awaySince = DateTime.MaxValue;
+                }
+                return;
+            }
+            pinned = shown && pin;
             peekUntil = DateTime.UtcNow.AddSeconds(seconds);
             awaySince = DateTime.MaxValue;
-            if (shown && !pin && WindowsNative.FullScreen(Display, Handle)) return;
-            if (shown == Revealed) return;
             if (shown) avoidingCaption = false;
             Revealed = shown;
             revealMotion.Target = shown ? 0 : HiddenY;
@@ -1405,9 +1524,19 @@ namespace ScreenLine
                 }
             }
             else edgeReveal.Reset();
-            if (WindowsNative.FullScreen(Display, Handle)) { Reveal(false, false, 0); return; }
             // 拖夹子时鼠标会离开夹子本身，这里必须保持窗口可接收鼠标，否则拖到一半就断了。
             bool holdingCard = dragCard != null;
+            WindowsNative.Rectangle bounds;
+            WindowsNative.GetWindowRect(Handle, out bounds);
+            bool inside = Revealed && cursor.X >= bounds.Left && cursor.X < bounds.Right && cursor.Y >= Display.Bounds.Top && cursor.Y < bounds.Bottom;
+            bool isFullScreen = WindowsNative.FullScreen(Display, Handle);
+            if (!isFullScreen) allowInFullscreen = false;
+            if (isFullScreen && !ChoosingAppearance && !ChoosingBasket && !ChoosingTexts
+                && (!allowInFullscreen || (!pinned && !inside && !busy && !holdingCard)))
+            {
+                Reveal(false, false, 0);
+                return;
+            }
             WindowsNative.PassMouse(Handle, !Revealed || ((!over && !busy) && !holdingCard));
             if (!Revealed) return;
             if (!rendering && NeedsRendering) StartRendering();
@@ -1418,9 +1547,6 @@ namespace ScreenLine
                 foreach (var card in cards.Values) card.Breeze(random.NextDouble() * 0.25, direction * (0.8 + random.NextDouble() * 0.8));
                 StartRendering();
             }
-            WindowsNative.Rectangle bounds;
-            WindowsNative.GetWindowRect(Handle, out bounds);
-            bool inside = cursor.X >= bounds.Left && cursor.X < bounds.Right && cursor.Y >= Display.Bounds.Top && cursor.Y < bounds.Bottom;
             if (inside) pinned = false;
             if (inside || pinned || busy || viewing || holdingCard || ChoosingAppearance || ChoosingBasket || ChoosingTexts || now < peekUntil) awaySince = DateTime.MaxValue;
             else
@@ -1579,7 +1705,7 @@ namespace ScreenLine
             Surface.MouseLeftButtonUp += Up;
             Surface.MouseMove += Move;
             Surface.LostMouseCapture += delegate { hold.Stop(); pressed = false; };
-            hold.Tick += delegate { hold.Stop(); held = true; pressed = false; Surface.ReleaseMouseCapture(); act(ShotAction.Edit, item); };
+            hold.Tick += delegate { hold.Stop(); held = true; pressed = false; Surface.ReleaseMouseCapture(); act(ShotAction.Edit, Item); };
             menu = new ImageMenu(delegate(ShotAction action) { act(action, Item); }, FileRules.IsInside(item.Path, gallery.Store.Inbox));
             Surface.MouseRightButtonUp += delegate(object sender, MouseButtonEventArgs e)
             {
@@ -1808,6 +1934,7 @@ namespace ScreenLine
         public void FlashCopied()
         {
             copied.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromSeconds(0.15)));
+            scaleMotion.Snap(0.955);
             Nudge(0.8);
             flash.Stop(); flash.Start();
         }
@@ -1832,7 +1959,7 @@ namespace ScreenLine
             Topmost = true;
             IsHitTestVisible = false;
             Opacity = 0.8;
-            Content = new Border { CornerRadius = new CornerRadius(10), Background = Brushes.White, Padding = new Thickness(6), Child = new Image { Source = image } };
+            Content = new Border { CornerRadius = new CornerRadius(10), Background = LightTheme.Brush("#FFFFFF"), Padding = new Thickness(6), Child = new Image { Source = image } };
             SourceInitialized += delegate
             {
                 handle = new WindowInteropHelper(this).Handle;

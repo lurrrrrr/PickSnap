@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -34,9 +35,14 @@ namespace ScreenLine
         static readonly Regex afterCjkOpen = new Regex(@"(?<=[（《【「『])[^\S\r\n]+", RegexOptions.Compiled);
         static readonly Regex invisibleChars = new Regex(@"[\u200B-\u200D\uFEFF\u00AD]", RegexOptions.Compiled);
 
-        public static Task<OcrOutcome> RecognizeAsync(string imagePath)
+        public static Task<OcrOutcome> RecognizeAsync(string imagePath, CancellationToken token = default(CancellationToken))
         {
-            return Task.Run(() => RecognizeSync(imagePath));
+            return Task.Run(() => RecognizeSync(imagePath, null, token), token);
+        }
+
+        public static Task<OcrOutcome> RecognizeBytesAsync(byte[] imageBytes, CancellationToken token = default(CancellationToken))
+        {
+            return Task.Run(() => RecognizeSync(null, imageBytes, token), token);
         }
 
         internal static string CleanLine(string line)
@@ -49,11 +55,12 @@ namespace ScreenLine
             return cleaned;
         }
 
-        static OcrOutcome RecognizeSync(string imagePath)
+        static OcrOutcome RecognizeSync(string imagePath, byte[] rawBytes, CancellationToken token)
         {
             try
             {
-                if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath))
+                if (token.IsCancellationRequested) return new OcrOutcome { Error = "已取消识别" };
+                if (rawBytes == null && (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath)))
                     return new OcrOutcome { Error = "找不到要识别的图片文件" };
 
                 Type ocrType = Type.GetType("Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType=WindowsRuntime");
@@ -90,7 +97,8 @@ namespace ScreenLine
                     if (val is uint && (uint)val > 0) maxDim = (uint)val;
                 }
 
-                byte[] bytes = ReadImageBytes(imagePath, (int)maxDim);
+                byte[] bytes = rawBytes != null ? ClampImageBytes(rawBytes, (int)maxDim) : ReadImageBytes(imagePath, (int)maxDim);
+                if (token.IsCancellationRequested) return new OcrOutcome { Error = "已取消识别" };
                 object winStream = null;
                 object softwareBmp = null;
                 try
@@ -110,8 +118,10 @@ namespace ScreenLine
                         if (disp != null) disp.Dispose();
                     }
                     streamType.GetMethod("Seek").Invoke(winStream, new object[] { (ulong)0 });
+                    if (token.IsCancellationRequested) return new OcrOutcome { Error = "已取消识别" };
                     object decoder = AwaitWinRT(decoderType.GetMethod("CreateAsync", new[] { streamType.GetInterfaces().First(i => i.Name == "IRandomAccessStream") }).Invoke(null, new[] { winStream }), decoderType);
                     softwareBmp = AwaitWinRT(decoderType.GetMethod("GetSoftwareBitmapAsync", Type.EmptyTypes).Invoke(decoder, null), softBmpType);
+                    if (token.IsCancellationRequested) return new OcrOutcome { Error = "已取消识别" };
                     object result = AwaitWinRT(ocrType.GetMethod("RecognizeAsync").Invoke(engine, new[] { softwareBmp }), ocrResultType);
 
                     var linesEnum = ocrResultType.GetProperty("Lines").GetValue(result, null) as IEnumerable;
@@ -155,6 +165,11 @@ namespace ScreenLine
                 fs.CopyTo(ms);
                 raw = ms.ToArray();
             }
+            return ClampImageBytes(raw, maxDimension);
+        }
+
+        static byte[] ClampImageBytes(byte[] raw, int maxDimension)
+        {
             // 超出系统 OCR 尺寸上限时按比例缩放到上限以内，正常尺寸直接传原图无损识别。
             try
             {
@@ -208,13 +223,25 @@ namespace ScreenLine
         readonly TextBlock emptyHint;
         readonly Button copyButton;
         readonly Button envelopeButton;
+        readonly Button retryButton;
+        readonly Border emptyCard;
         readonly DispatcherTimer resetTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         readonly DispatcherTimer summaryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        CancellationTokenSource ocrCancellation = new CancellationTokenSource();
+        internal readonly string SourcePath;
+        internal readonly bool FromFile;
+        internal bool CanRetry { get; private set; }
+        internal bool HasUserEdits { get { return recognizedText != null && !string.Equals(ResultBox.Text ?? "", recognizedText, StringComparison.Ordinal); } }
+        readonly byte[] sourceBytes;
+        string recognizedText;
         string savedEnvelopeText;
         bool closed;
 
-        public OcrResultWindow(string imagePath, StateStore store, Action<string> saveToEnvelope, Window owner = null)
+        public OcrResultWindow(string imagePath, StateStore store, Action<string> saveToEnvelope, Window owner = null, byte[] imageBytes = null)
         {
+            SourcePath = imagePath;
+            sourceBytes = imageBytes;
+            FromFile = imageBytes == null;
             this.store = store;
             this.saveToEnvelope = saveToEnvelope;
             if (owner != null && owner.IsLoaded) Owner = owner;
@@ -228,7 +255,8 @@ namespace ScreenLine
             double scale = WindowsNative.MonitorScale(screen);
             Width = Math.Min(Width, screen.WorkingArea.Width / scale - 32);
             Height = Math.Min(Height, screen.WorkingArea.Height / scale - 32);
-            WindowStartupLocation = owner != null && owner.IsLoaded ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+            if (owner != null && owner.IsLoaded) WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            else LightTheme.CenterOnPointerScreen(this);
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             AllowsTransparency = true;
@@ -309,7 +337,7 @@ namespace ScreenLine
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(24)
             };
-            var emptyCard = new Border
+            emptyCard = new Border
             {
                 Background = LightTheme.Brush("#F5F7FA"),
                 BorderBrush = LightTheme.Brush("#DCE2EA"),
@@ -337,11 +365,15 @@ namespace ScreenLine
             footer.Children.Add(statusText);
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            retryButton = LightTheme.Button("重新识别", RetryRecognize);
+            retryButton.Margin = new Thickness(0, 0, 8, 0);
+            retryButton.Visibility = Visibility.Collapsed;
             envelopeButton = LightTheme.Button("存入文字信封", SaveToEnvelope);
             envelopeButton.IsEnabled = false;
             copyButton = LightTheme.Button("复制全部", CopyAll, "primary");
             copyButton.Margin = new Thickness(8, 0, 0, 0);
             copyButton.IsEnabled = false;
+            actions.Children.Add(retryButton);
             actions.Children.Add(envelopeButton);
             actions.Children.Add(copyButton);
             Grid.SetColumn(actions, 1);
@@ -387,28 +419,57 @@ namespace ScreenLine
                     CopyAll();
                 }
             };
-            Closed += delegate { closed = true; resetTimer.Stop(); summaryTimer.Stop(); };
-            Loaded += delegate { BeginRecognize(imagePath, emptyCard); };
+            Closed += delegate { closed = true; ocrCancellation.Cancel(); ocrCancellation.Dispose(); resetTimer.Stop(); summaryTimer.Stop(); };
+            Loaded += delegate { BeginRecognize(); };
         }
 
-        async void BeginRecognize(string imagePath, Border emptyCard)
+        void RetryRecognize()
         {
-            OcrOutcome outcome = await TextOcr.RecognizeAsync(imagePath);
             if (closed) return;
+            ocrCancellation.Cancel();
+            ocrCancellation.Dispose();
+            ocrCancellation = new CancellationTokenSource();
+            BeginRecognize();
+        }
+
+        async void BeginRecognize()
+        {
+            CanRetry = false;
+            retryButton.Visibility = Visibility.Collapsed;
+            ResultBox.Visibility = Visibility.Collapsed;
+            emptyCard.Visibility = Visibility.Visible;
+            emptyHint.Text = "正在识别图片中的文字…";
+            emptyHint.Foreground = LightTheme.Brush("#65717F");
+            statusText.Text = "使用系统内置离线识别";
+            var token = ocrCancellation.Token;
+            OcrOutcome outcome;
+            try
+            {
+                outcome = sourceBytes != null
+                    ? await TextOcr.RecognizeBytesAsync(sourceBytes, token)
+                    : await TextOcr.RecognizeAsync(SourcePath, token);
+            }
+            catch (OperationCanceledException) { return; }
+            if (closed || token.IsCancellationRequested) return;
             if (!string.IsNullOrEmpty(outcome.Error))
             {
                 emptyHint.Text = outcome.Error;
                 emptyHint.Foreground = LightTheme.Brush(outcome.Unsupported ? "#65717F" : "#BB514E");
                 statusText.Text = outcome.Unsupported ? "未检测到系统 OCR 语言包" : "识别未完成";
+                CanRetry = !outcome.Unsupported;
+                retryButton.Visibility = CanRetry ? Visibility.Visible : Visibility.Collapsed;
                 return;
             }
             if (string.IsNullOrWhiteSpace(outcome.Text))
             {
                 emptyHint.Text = "未在图片中识别到文字";
                 statusText.Text = "0 字符";
+                CanRetry = true;
+                retryButton.Visibility = Visibility.Visible;
                 return;
             }
             emptyCard.Visibility = Visibility.Collapsed;
+            recognizedText = outcome.Text;
             ResultBox.Text = outcome.Text;
             ResultBox.Visibility = Visibility.Visible;
             ResultBox.Focus();
@@ -443,6 +504,7 @@ namespace ScreenLine
                 data.SetText(text);
                 data.SetData(ClipboardRules.OwnFormat, "1");
                 await WindowsClipboard.Write(data);
+                if (closed) return;
                 copyButton.Content = "已复制";
                 resetTimer.Stop();
                 resetTimer.Start();

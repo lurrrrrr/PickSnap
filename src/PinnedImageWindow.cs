@@ -22,6 +22,10 @@ namespace ScreenLine
         readonly TranslateTransform pinLift = new TranslateTransform(0, -6);
         readonly TranslateTransform paperLift = new TranslateTransform();
         readonly Image photo = new Image();
+        readonly Border hudBadge;
+        readonly TextBlock hudText = new TextBlock { FontFamily = LightTheme.UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+        readonly System.Windows.Threading.DispatcherTimer hudTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+        readonly Action<ShotAction, CaptureItem> act;
         readonly RotateTransform turn = new RotateTransform();
         readonly ScaleTransform zoom = new ScaleTransform();
         readonly Stopwatch clock = Stopwatch.StartNew();
@@ -38,9 +42,10 @@ namespace ScreenLine
         public Rect ReturnBounds { get; private set; }
         public BitmapSource Picture { get { return bitmap; } }
 
-        public PinnedImageWindow(CaptureItem item, Rect origin, double tilt, BitmapSource picture, LineTheme theme, int colorIndex)
+        public PinnedImageWindow(CaptureItem item, Rect origin, double tilt, BitmapSource picture, LineTheme theme, int colorIndex, Action<ShotAction, CaptureItem> act = null, bool stayAtOrigin = false)
         {
             Item = item;
+            this.act = act;
             initialTilt = tilt;
             var screen = Forms.Screen.FromPoint(new System.Drawing.Point((int)(origin.X + origin.Width / 2), (int)origin.Y));
             double dpi = WindowsNative.MonitorScale(screen);
@@ -74,10 +79,13 @@ namespace ScreenLine
             photo.SizeChanged += delegate { photo.Clip = new RectangleGeometry(new Rect(0, 0, photo.ActualWidth, photo.ActualHeight), 7, 7); };
             var layer = new Grid();
             layer.Children.Add(photo);
+            hudBadge = new Border { Background = new SolidColorBrush(Color.FromArgb(205, 24, 30, 38)), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 3, 8, 3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8), Opacity = 0, IsHitTestVisible = false, Child = hudText };
+            layer.Children.Add(hudBadge);
             Frame.Child = layer;
+            hudTimer.Tick += delegate { hudTimer.Stop(); hudBadge.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(180))); };
             PinButton.Content = pin;
             PinButton.Width = PinButton.Height = 32;
-            PinButton.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(LightTheme.Sheet("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><Border Background='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border></ControlTemplate>"));
+            PinButton.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(LightTheme.Sheet("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><Border Background='#01FFFFFF'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border></ControlTemplate>"));
             PinButton.HorizontalAlignment = HorizontalAlignment.Center;
             PinButton.VerticalAlignment = VerticalAlignment.Top;
             PinButton.Focusable = false;
@@ -96,6 +104,7 @@ namespace ScreenLine
             Frame.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
             {
                 e.Handled = true;
+                BringToFront();
                 moving = true;
                 var cursor = WindowsNative.Cursor();
                 moveStart = new Point(cursor.X, cursor.Y);
@@ -115,6 +124,7 @@ namespace ScreenLine
                 e.Handled = true; moving = false; LiftPin(false); Frame.ReleaseMouseCapture(); Position();
             };
             Frame.LostMouseCapture += delegate { if (moving) { moving = false; LiftPin(false); Position(); } };
+            Frame.MouseRightButtonUp += ShowPinMenu;
             PreviewMouseWheel += ResizePicture;
             PreviewKeyDown += async delegate(object sender, KeyEventArgs e)
             {
@@ -142,18 +152,30 @@ namespace ScreenLine
                 Position();
             };
             Loaded += delegate { dropStarted = clock.Elapsed.TotalSeconds; StartRendering(); };
-            Closing += delegate { ReturnBounds = PhotoRect(); };
-            Closed += delegate { CompositionTarget.Rendering -= Render; };
+            Closing += delegate { hudTimer.Stop(); ReturnBounds = PhotoRect(); };
+            Closed += delegate { hudTimer.Stop(); CompositionTarget.Rendering -= Render; };
             DpiChanged += delegate { placedLeft = int.MinValue; Dispatcher.BeginInvoke(new Action(Position)); };
             bitmap = picture;
             photo.Source = bitmap;
-            pictureScale = Math.Min(1, Math.Min(Math.Min(560, screen.WorkingArea.Width / dpi * 0.75) / bitmap.PixelWidth,
-                Math.Min(420, screen.WorkingArea.Height / dpi * 0.75) / bitmap.PixelHeight));
-            double landingWidth = (bitmap.PixelWidth * pictureScale + 38) * dpi;
-            double landingHeight = (bitmap.PixelHeight * pictureScale + 50) * dpi;
-            landing = new Point(
-                Math.Max(screen.WorkingArea.Left + landingWidth / 2, Math.Min(screen.WorkingArea.Right - landingWidth / 2, fallStart.X)),
-                Math.Max(screen.WorkingArea.Top + 17 * dpi, Math.Min(screen.WorkingArea.Bottom - landingHeight + 17 * dpi, fallStart.Y + Math.Max(120 * dpi, screen.WorkingArea.Height * 0.16))));
+            if (stayAtOrigin)
+            {
+                pictureScale = Math.Min(1, Math.Min(Math.Max(1, origin.Width / dpi) / bitmap.PixelWidth, Math.Max(1, origin.Height / dpi) / bitmap.PixelHeight));
+                double exactW = (bitmap.PixelWidth * pictureScale + 38) * dpi;
+                double exactH = (bitmap.PixelHeight * pictureScale + 50) * dpi;
+                anchor = fallStart = landing = new Point(
+                    Math.Max(screen.WorkingArea.Left + exactW / 2, Math.Min(screen.WorkingArea.Right - exactW / 2, origin.X + origin.Width / 2)),
+                    Math.Max(screen.WorkingArea.Top + 17 * dpi, Math.Min(screen.WorkingArea.Bottom - exactH + 17 * dpi, origin.Y - 12 * dpi)));
+            }
+            else
+            {
+                pictureScale = Math.Min(1, Math.Min(Math.Min(560, screen.WorkingArea.Width / dpi * 0.75) / bitmap.PixelWidth,
+                    Math.Min(420, screen.WorkingArea.Height / dpi * 0.75) / bitmap.PixelHeight));
+                double landingWidth = (bitmap.PixelWidth * pictureScale + 38) * dpi;
+                double landingHeight = (bitmap.PixelHeight * pictureScale + 50) * dpi;
+                landing = new Point(
+                    Math.Max(screen.WorkingArea.Left + landingWidth / 2, Math.Min(screen.WorkingArea.Right - landingWidth / 2, fallStart.X)),
+                    Math.Max(screen.WorkingArea.Top + 17 * dpi, Math.Min(screen.WorkingArea.Bottom - landingHeight + 17 * dpi, fallStart.Y + Math.Max(120 * dpi, screen.WorkingArea.Height * 0.16))));
+            }
             Width = bitmap.PixelWidth * pictureScale + 38;
             Height = bitmap.PixelHeight * pictureScale + 50;
             zoom.ScaleX = (startWidth + 14) / (Width - 24);
@@ -269,9 +291,74 @@ namespace ScreenLine
             WindowsNative.SetWindowPos(handle, IntPtr.Zero, left, top, width, height, resize ? 0x14u : 0x15u);
         }
 
+        public void BringToFront()
+        {
+            if (handle != IntPtr.Zero)
+                WindowsNative.SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0013);
+        }
+
+        void FlashHud(string label)
+        {
+            hudText.Text = label;
+            hudBadge.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(90)));
+            hudTimer.Stop(); hudTimer.Start();
+        }
+
+        void ShowPinMenu(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            BringToFront();
+            var menu = new LightMenu("桌面贴图", Math.Round(Opacity * 100) + "% 不透明");
+            menu.AddAction("复制图片", "copy", async delegate
+            {
+                if (bitmap == null) return;
+                try
+                {
+                    var data = new DataObject();
+                    data.SetImage(bitmap);
+                    data.SetData("PNG", new MemoryStream(ImageContent.EncodeClipboard(bitmap)));
+                    data.SetData(ClipboardRules.OwnFormat, "1");
+                    await WindowsClipboard.Write(data);
+                    FlashHud("已复制");
+                }
+                catch { }
+            });
+            bool opensDialog = false;
+            if (act != null)
+            {
+                menu.AddAction("识别文字", "ocr", delegate { opensDialog = true; act(ShotAction.Ocr, Item); });
+                menu.AddAction("编辑图片", "edit", delegate { opensDialog = true; act(ShotAction.Edit, Item); });
+            }
+            menu.Separator();
+            if (Opacity < 0.99) menu.AddAction("恢复 100% 不透明", "refresh", delegate { Opacity = 1.0; FlashHud("100%"); });
+            menu.AddAction("挂回晾衣绳", "pin", ReturnToRope);
+            menu.Footer("滚轮缩放 · Ctrl+滚轮调透明度");
+            menu.PlacementTarget = Frame;
+            IntPtr previousForeground = WindowsNative.GetForegroundWindow();
+            menu.Closed += delegate
+            {
+                if (!opensDialog && handle != IntPtr.Zero && previousForeground != IntPtr.Zero && previousForeground != handle)
+                {
+                    IntPtr currentForeground = WindowsNative.GetForegroundWindow();
+                    if (currentForeground == handle || WindowsNative.WindowProcess(currentForeground) == WindowsNative.WindowProcess(handle))
+                        WindowsNative.SetForegroundWindow(previousForeground);
+                }
+            };
+            if (handle != IntPtr.Zero) WindowsNative.SetForegroundWindow(handle);
+            menu.IsOpen = true;
+        }
+
         void ResizePicture(object sender, MouseWheelEventArgs e)
         {
             e.Handled = true;
+            BringToFront();
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+            {
+                double next = Math.Max(0.3, Math.Min(1.0, Math.Round((Opacity + (e.Delta > 0 ? 0.1 : -0.1)) * 10) / 10.0));
+                Opacity = next;
+                FlashHud(Math.Round(next * 100) + "%");
+                return;
+            }
             var screen = WindowsNative.ScreenAtPointer();
             double dpi = WindowsNative.MonitorScale(screen);
             double maximum = Math.Min((screen.WorkingArea.Width / dpi - 40) / bitmap.PixelWidth,

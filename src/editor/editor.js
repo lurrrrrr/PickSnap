@@ -10,7 +10,7 @@ const textStyle={fontFamily:'Microsoft YaHei',fontSize:24,fontStyle:'normal',fil
   letterSpacing:0,align:'left',opacity:1,shadowOffsetX:0,shadowOffsetY:0,shadowBlur:0,shadowColor:'#000000',shadowOpacity:1};
 let textSession,textSelection,textPointer,canvasStage,textRequest=0,textCommit=Promise.resolve();
 let textResize,textBoundsFrame;
-let toolSession;
+let toolSession,ocrBusy=false;
 const operationTools={Crop:'裁剪',Rotate:'旋转',Resize:'调整尺寸',Brightness:'调色',Filters:'滤镜',Image:'插入图片'};
 const operationFields=['annotations','adjustments','resize','finetunes','finetunesProps','filter',
   'pastDesignStates','futureDesignStates','hasUndo','hasRedo','isResetted','haveNotSavedChanges'];
@@ -369,7 +369,7 @@ async function pasteCopiedAnnotations(){
   for(const ann of copiedAnnotations){
     const newId=(ann.name||'item').toLowerCase()+'-'+crypto.randomUUID();
     const copy={...ann,id:newId,x:(ann.x||0)+offset,y:(ann.y||0)+offset};
-    if(Array.isArray(ann.points))copy.points=ann.points.map(v=>v+offset);
+    if(Array.isArray(ann.points))copy.points=ann.points.slice();
     nextAnnotations[newId]=copy;
     created.push(newId);
   }
@@ -396,7 +396,7 @@ async function duplicateSelectedAnnotations(){
     if(!ann)continue;
     const newId=(ann.name||'item').toLowerCase()+'-'+crypto.randomUUID();
     const copy={...ann,id:newId,x:(ann.x||0)+16,y:(ann.y||0)+16};
-    if(Array.isArray(ann.points))copy.points=ann.points.map(v=>v+16);
+    if(Array.isArray(ann.points))copy.points=ann.points.slice();
     nextAnnotations[newId]=copy;
     created.push(newId);
   }
@@ -431,8 +431,12 @@ function closeMenus(){
 function chooseTool(tool){
   if(!ready||busy)return;
   finishText();
-  textSelection=null;
-  const session=operationTools[tool]?(toolSession?.tool===tool?toolSession:{tool,returnTool:toolSession?.returnTool||activeTool}):null;
+  textSelection=null;activeSelectionIds=[];
+  // 在多个操作工具间直接切换时沿用最初进入操作模式前的 snapshot，
+  // 这样点「应用」可保留全部修改（且可 Ctrl+Z），点「取消」则能干净回退到初始状态。
+  const session=operationTools[tool]
+    ?(toolSession?.tool===tool?toolSession:{tool,returnTool:toolSession?.returnTool||activeTool,snapshot:toolSession?.snapshot||null})
+    :null;
   toolSession=session;
   activeTool=tool;closeMenus();showStatus('');
   const tab=toolTabs[tool];
@@ -585,7 +589,7 @@ window.startEditor=async function(options){
     theme:{typography:{fontFamily:'"Segoe UI","Microsoft YaHei",sans-serif'},palette},
     translations:window.editorTranslations,
     onSave:()=>window.submit('save'),
-    onModify:state=>{history=state;if(state.originalImage?.width)origImageSize={width:state.originalImage.width,height:state.originalImage.height};if(state.shownImageDimensions?.width)shownImageSize={width:state.shownImageDimensions.width,height:state.shownImageDimensions.height};currentKey=stateKey(state);syncButtons();syncDrawingStyle(state);requestAnimationFrame(refreshZoom);if(ready)send({action:'dirty',value:currentKey!==baseline});}
+    onModify:state=>{history=state;activeSelectionIds=state.selectionsIds||[];if(state.originalImage?.width)origImageSize={width:state.originalImage.width,height:state.originalImage.height};if(state.shownImageDimensions?.width)shownImageSize={width:state.shownImageDimensions.width,height:state.shownImageDimensions.height};currentKey=stateKey(state);syncButtons();syncDrawingStyle(state);requestAnimationFrame(refreshZoom);if(ready)send({action:'dirty',value:currentKey!==baseline});}
   });
   editor.render();
   let current;
@@ -615,8 +619,12 @@ window.startEditor=async function(options){
 };
 
 window.imageBounds=function(){
-  const layer=canvasStage.findOne('#FIE_design-layer'),transform=layer.getAbsoluteTransform();
+  if(!canvasStage)return null;
+  const layer=canvasStage.findOne('#FIE_design-layer');
+  if(!layer)return null;
+  const transform=layer.getAbsoluteTransform();
   const {clipX:x,clipY:y,clipWidth:width,clipHeight:height}=layer.attrs;
+  if(!(width>0&&height>0))return null;
   const points=[[x,y],[x+width,y],[x,y+height],[x+width,y+height]].map(([x,y])=>transform.point({x,y}));
   const left=Math.min(...points.map(p=>p.x)),top=Math.min(...points.map(p=>p.y));
   const bounds=canvasStage.container().getBoundingClientRect();
@@ -624,7 +632,7 @@ window.imageBounds=function(){
 };
 
 window.submit=async function(action){
-  if(!ready||busy)return;
+  if(!ready||busy){send({action:'actionFailed',request:action});return;}
   const toolCompletion=finishTool(true);
   busy=true;closeMenus();document.body.classList.add('busy');syncButtons();showStatus(action==='copy'?'正在复制…':'正在保存…');
   try{
@@ -634,7 +642,7 @@ window.submit=async function(action){
     const result=editor.getCurrentImgData({extension:'png'},1);
     submitted=currentKey||stateKey(result.designState);
     send({action:action==='finish'?'save':action,closeAfterSave:action==='finish',data:result.imageData.imageBase64});
-  }catch(error){window.completeAction({success:false,message:'无法导出图片，请重试。'});}
+  }catch(error){window.completeAction({success:false,message:'无法导出图片，请重试。'});send({action:'actionFailed',request:action});}
 };
 
 window.completeAction=function(result){
@@ -644,8 +652,27 @@ window.completeAction=function(result){
   showStatus(result.message,!result.success);
 };
 
-document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>{
-  if(button.dataset.action==='ocr'){closeMenus();send({action:'ocr'});return;}
+document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',async()=>{
+  if(button.dataset.action==='ocr'){
+    closeMenus();
+    if(!ready||busy||ocrBusy)return;
+    ocrBusy=true;
+    try{
+      if(currentKey!==baseline||toolSession){
+        await finishTool(true);await finishText();
+        const result=editor.getCurrentImgData({extension:'png'},1);
+        if(!result?.imageData?.imageBase64)throw new Error('empty export');
+        send({action:'ocr',data:result.imageData.imageBase64});
+        return;
+      }
+      send({action:'ocr'});
+    }catch{
+      showStatus('无法导出当前画布用于识别，请重试',true);
+    }finally{
+      setTimeout(()=>{ocrBusy=false;},450);
+    }
+    return;
+  }
   window.submit(button.dataset.action);
 }));
 document.querySelectorAll('[data-color]').forEach(button=>button.addEventListener('click',()=>activeTool==='Text'?updateTextStyle({fill:button.dataset.color}):updateDrawingStyle({stroke:button.dataset.color})));
@@ -731,6 +758,7 @@ document.getElementById('insertImageFile').addEventListener('change',async e=>{
   const url=URL.createObjectURL(file);
   const img=new Image();
   img.onload=async()=>{
+    URL.revokeObjectURL(url);
     const st=await readState();
     const sw=st?.shownImageDimensions?.width||400,sh=st?.shownImageDimensions?.height||300;
     const scale=Math.min(1,(sw*0.45)/img.naturalWidth,(sh*0.45)/img.naturalHeight);
@@ -740,6 +768,7 @@ document.getElementById('insertImageFile').addEventListener('change',async e=>{
     editor.updateState({annotations:{[id]:{id,name:'Image',image:img,x:Math.round((sw-w)/2),y:Math.round((sh-h)/2),width:w,height:h,opacity}},selectionsIds:[id],isDesignState:true});
     activeSelectionIds=[id];syncButtons();
   };
+  img.onerror=()=>{URL.revokeObjectURL(url);showStatus('无法读取所选图片，请换一张重试',true);};
   img.src=url;
 });
 document.getElementById('imageOpacityRange').addEventListener('input',e=>{

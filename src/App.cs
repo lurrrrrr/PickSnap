@@ -19,9 +19,9 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("PickSnap")]
 [assembly: AssemblyProduct("PickSnap")]
 [assembly: AssemblyDescription("PickSnap：把截图挂在屏幕上沿，随手复制、拖拽和保存。")]
-[assembly: AssemblyVersion("2.1.4.0")]
-[assembly: AssemblyFileVersion("2.1.4.0")]
-[assembly: AssemblyInformationalVersion("2.1.4")]
+[assembly: AssemblyVersion("2.1.5.0")]
+[assembly: AssemblyFileVersion("2.1.5.0")]
+[assembly: AssemblyInformationalVersion("2.1.5")]
 
 namespace ScreenLine
 {
@@ -41,6 +41,7 @@ namespace ScreenLine
         internal CaptureWindow Capture { get; private set; }
         internal ShortcutWindow ShortcutSettings { get; private set; }
         internal readonly List<ImageEditorWindow> Editors = new List<ImageEditorWindow>();
+        readonly List<OcrResultWindow> ocrWindows = new List<OcrResultWindow>();
         readonly AppUpdates updates;
         readonly CancellationTokenSource updateLifetime = new CancellationTokenSource();
         const int BasketLimit = 100;
@@ -83,7 +84,7 @@ namespace ScreenLine
         public DesktopController(StateStore store, string screenshots, bool automaticUpdates = true, AppUpdates updateClient = null)
         {
             this.automaticUpdates = automaticUpdates; updates = updateClient ?? new AppUpdates();
-            LastUpdateCheck = new UpdateCheckResult { Phase = UpdateCheckPhase.Idle, Message = "尚未检查更新" };
+            LastUpdateCheck = InitialUpdateStatus(store.State);
             Gallery = new Gallery(store);
             Texts = new TextCollection(store);
             Captures = new CapturePipeline(Gallery, Application.Current.Dispatcher, screenshots);
@@ -245,14 +246,89 @@ namespace ScreenLine
             started = true;
             Shelf.Show();
             Shelf.Reveal(true, false, 4);
-            if (!string.IsNullOrEmpty(Gallery.Store.RecoveryNotice)) Notice(Gallery.Store.RecoveryNotice, 6, true);
+            if (!string.IsNullOrEmpty(Gallery.Store.RecoveryNotice)) Notice(Gallery.Store.RecoveryNotice, 5, false);
             await Captures.Start();
             Captures.IgnoreCurrentClipboard();
             textClipboardSequence = WindowsNative.GetClipboardSequenceNumber();
             events.ClipboardChanged += Captures.ClipboardChanged;
             events.ClipboardChanged += CollectClipboardText;
             RunAutoPurge(false); AppUpdates.ClearStaleCache();
-            if (automaticUpdates) updateTimer.Start();
+            if (automaticUpdates)
+            {
+                updateTimer.Interval = NextAutomaticUpdateDelay(Gallery.Store.State, DateTime.UtcNow);
+                updateTimer.Start();
+            }
+        }
+
+        internal static string BuildUpdateFailureMessage(string reason, SavedState state)
+        {
+            string message = "检查失败：" + reason;
+            string confirmed = state == null ? null : state.LastConfirmedVersion;
+            string confirmedAt = state == null ? null : state.LastConfirmedAt;
+            if (!string.IsNullOrEmpty(confirmed) && !string.IsNullOrEmpty(confirmedAt))
+            {
+                message += confirmed == AppUpdates.CurrentVersion
+                    ? "\n上次确认于 " + confirmedAt + "，当时已是最新版本（v" + confirmed + "）"
+                    : "\n上次确认于 " + confirmedAt + "，当时线上版本为 v" + confirmed;
+            }
+            return message;
+        }
+
+        internal static UpdateCheckResult InitialUpdateStatus(SavedState state)
+        {
+            DateTime attemptUtc = default(DateTime);
+            if (!string.IsNullOrEmpty(state.LastUpdateError)
+                && !string.IsNullOrEmpty(state.LastUpdateAttemptUtc)
+                && DateTime.TryParse(state.LastUpdateAttemptUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out attemptUtc))
+            {
+                return new UpdateCheckResult { Phase = UpdateCheckPhase.Failed, CheckedAt = attemptUtc.ToLocalTime(), Message = BuildUpdateFailureMessage(state.LastUpdateError, state) };
+            }
+            DateTime lastUtc = default(DateTime);
+            bool hasCheck = !string.IsNullOrEmpty(state.LastUpdateCheckUtc)
+                && DateTime.TryParse(state.LastUpdateCheckUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out lastUtc);
+            if (!hasCheck)
+            {
+                if (!string.IsNullOrEmpty(state.LastConfirmedVersion) && !string.IsNullOrEmpty(state.LastConfirmedAt))
+                    return new UpdateCheckResult { Phase = UpdateCheckPhase.Idle, Message = "上次确认于 " + state.LastConfirmedAt + "（v" + state.LastConfirmedVersion + "）" };
+                return new UpdateCheckResult { Phase = UpdateCheckPhase.Idle, Message = "尚未检查更新" };
+            }
+            string message = !string.IsNullOrEmpty(state.LastConfirmedVersion)
+                ? (state.LastConfirmedVersion == AppUpdates.CurrentVersion
+                    ? "上次检查已是最新版本"
+                    : "上次确认线上版本 v" + state.LastConfirmedVersion + "，可点击检查更新")
+                : "尚未检查更新";
+            return new UpdateCheckResult { Phase = UpdateCheckPhase.Idle, CheckedAt = lastUtc.ToLocalTime(), Message = message };
+        }
+
+        internal static TimeSpan NextAutomaticUpdateDelay(SavedState state, DateTime nowUtc)
+        {
+            TimeSpan minDelay = TimeSpan.FromSeconds(15);
+            TimeSpan maxDelay = TimeSpan.FromHours(12);
+            DateTime attemptUtc = default(DateTime);
+            if (!string.IsNullOrEmpty(state.LastUpdateError)
+                && !string.IsNullOrEmpty(state.LastUpdateAttemptUtc)
+                && DateTime.TryParse(state.LastUpdateAttemptUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out attemptUtc))
+            {
+                DateTime utc = attemptUtc.ToUniversalTime();
+                if (utc <= nowUtc)
+                {
+                    TimeSpan retryIn = TimeSpan.FromMinutes(30) - (nowUtc - utc);
+                    if (retryIn > minDelay) return retryIn > TimeSpan.FromMinutes(30) ? TimeSpan.FromMinutes(30) : retryIn;
+                }
+                return minDelay;
+            }
+            DateTime lastUtc = default(DateTime);
+            if (!string.IsNullOrEmpty(state.LastUpdateCheckUtc)
+                && DateTime.TryParse(state.LastUpdateCheckUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out lastUtc))
+            {
+                DateTime utc = lastUtc.ToUniversalTime();
+                if (utc <= nowUtc)
+                {
+                    TimeSpan remaining = maxDelay - (nowUtc - utc);
+                    if (remaining > minDelay) return remaining > maxDelay ? maxDelay : remaining;
+                }
+            }
+            return minDelay;
         }
 
         // 旧图保留天数固定为 7：不给用户一个需要理解的档位设置，规则一句话能说清。
@@ -277,7 +353,7 @@ namespace ScreenLine
                 if (removed > 0) Notice("已自动清理 " + removed + " 张超过 " + PurgeDays + " 天的图片");
                 else if (notify) Notice("已开启旧图自动清理：当前没有超过 " + PurgeDays + " 天的截图");
             }
-            catch (Exception error) { Gallery.Store.Log(error); if (notify) Notice("清理未完成：" + error.Message); }
+            catch (Exception error) { Gallery.Store.Log(error); if (notify) Notice("清理未完成：" + error.Message, 5); }
         }
 
         internal string ShortcutError { get; private set; }
@@ -312,9 +388,29 @@ namespace ScreenLine
                 if (Appearance != null) Appearance.Close(); if (Settings != null) Settings.Close();
                 Shelf.Reveal(false, false, 0); await Task.Delay(260);
                 if (disposed) return;
-                var result = await CaptureWindow.PickAcrossScreens(window => Capture = window);
+                var outcome = await CaptureWindow.PickOutcomeAcrossScreens(window => Capture = window);
                 if (disposed) return;
-                if (result != null) await Captures.AcceptCapture(result);
+                if (outcome != null && outcome.Image != null)
+                {
+                    if (outcome.Intent == CaptureIntent.Ocr)
+                    {
+                        byte[] png = ImageContent.EncodeClipboard(outcome.Image);
+                        OpenOcr("选区识别.png", png, null);
+                    }
+                    else if (outcome.Intent == CaptureIntent.Pin)
+                    {
+                        string savedPath = await Captures.AcceptCapture(outcome.Image, false, Shelf.PrepareDirectPin, Shelf.ClearDirectPin);
+                        try
+                        {
+                            if (!disposed && !string.IsNullOrEmpty(savedPath)) await Shelf.PinItemDirectly(savedPath, outcome.ScreenRect);
+                        }
+                        finally { Shelf.ClearDirectPin(savedPath); }
+                    }
+                    else
+                    {
+                        await Captures.AcceptCapture(outcome.Image);
+                    }
+                }
                 else if (revealed) Shelf.Reveal(true, false, 2);
             }
             catch (Exception error) { if (!disposed) { Gallery.Store.Log(error); Notice("截图未完成，请重试。"); } }
@@ -340,23 +436,36 @@ namespace ScreenLine
                 if (string.IsNullOrEmpty(updates.LastSeenVersion)) throw new InvalidDataException("尚未找到可用的正式版本，请打开发布页查看。");
                 Gallery.Store.State.LastConfirmedVersion = updates.LastSeenVersion;
                 Gallery.Store.State.LastConfirmedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                Gallery.Store.State.LastUpdateCheckUtc = DateTime.UtcNow.ToString("o");
+                Gallery.Store.State.LastUpdateAttemptUtc = null;
+                Gallery.Store.State.LastUpdateError = null;
                 try { Gallery.Store.Save(); } catch (Exception error) { Gallery.Store.Log(error); }
                 result = new UpdateCheckResult { Phase = availableUpdate == null ? UpdateCheckPhase.Current : UpdateCheckPhase.Available, Release = availableUpdate, CheckedAt = DateTime.Now,
                     Message = availableUpdate == null ? "已是最新版本" : "发现新版本 v" + availableUpdate.Version + "，查看说明后即可更新。" };
                 if (!disposed && !manual && availableUpdate != null && availableUpdate.Version != Gallery.Store.State.SkippedUpdate && Gallery.Store.State.LastUpdateNotification != availableUpdate.Version)
                 {
-                    tray.ShowBalloonTip(10000, "PickSnap 有新版本 " + availableUpdate.Version, "点击查看更新，下载与重启安装由你决定。", Forms.ToolTipIcon.Info);
+                    tray.ShowBalloonTip(5000, "PickSnap 有新版本 " + availableUpdate.Version, "点击查看更新，下载与重启安装由你决定", Forms.ToolTipIcon.Info);
                     Gallery.Store.State.LastUpdateNotification = availableUpdate.Version;
                     try { Gallery.Store.Save(); } catch (Exception error) { Gallery.Store.Log(error); }
                 }
             }
             catch (Exception error)
             {
+                if (disposed || updateLifetime.IsCancellationRequested) return LastUpdateCheck;
                 Gallery.Store.Log(error);
                 string reason = error is OperationCanceledException ? "检查超时或已取消，请检查网络或代理后重试。" : error is System.Net.Http.HttpRequestException ? "无法连接 GitHub，请检查网络或代理后重试。" : error.Message;
-                result = new UpdateCheckResult { Phase = UpdateCheckPhase.Failed, CheckedAt = DateTime.Now, Message = "检查失败：" + reason };
+                Gallery.Store.State.LastUpdateAttemptUtc = DateTime.UtcNow.ToString("o");
+                Gallery.Store.State.LastUpdateError = reason;
+                try { Gallery.Store.Save(); } catch (Exception saveError) { Gallery.Store.Log(saveError); }
+                result = new UpdateCheckResult { Phase = UpdateCheckPhase.Failed, CheckedAt = DateTime.Now, Message = BuildUpdateFailureMessage(reason, Gallery.Store.State) };
             }
             LastUpdateCheck = result;
+            if (!disposed && automaticUpdates)
+            {
+                updateTimer.Stop();
+                updateTimer.Interval = NextAutomaticUpdateDelay(Gallery.Store.State, DateTime.UtcNow);
+                updateTimer.Start();
+            }
             if (!disposed && Settings != null) Settings.RefreshUpdateStatus();
             return result;
         }
@@ -383,7 +492,9 @@ namespace ScreenLine
             updateWindow.Closed += delegate { updateWindow = null; };
             updateWindow.Owner = Settings; updateWindow.ShowInTaskbar = Settings == null; updateWindow.Topmost = Settings == null;
             updateWindow.Deactivated += delegate { updateWindow.Topmost = false; };
-            updateWindow.WindowStartupLocation = Settings == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner; updateWindow.Show();
+            if (Settings == null) LightTheme.CenterOnPointerScreen(updateWindow);
+            else updateWindow.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            updateWindow.Show();
         }
 
         void EnableClipboard()
@@ -439,8 +550,8 @@ namespace ScreenLine
         {
             if (TextWindow != null) { TextWindow.Close(); return; }
             // 收集关着且一条文字都没有时信封根本不摆出来（绳子右端没有锚点），
-            // 硬开窗只会得到一块马上要自毁的空面板；轻提示一句就够。
-            if (Texts.Items.Count == 0) { Notice(Texts.CollectClipboard ? "文字信封还是空的，复制文字后会收进这里。" : "文字信封还是空的，可从托盘开启「收集文字」。", 2, true); return; }
+            // 硬开窗只会得到一块马上要自毁的空面板；收集开着时则允许打开以便使用「+ 新建」。
+            if (!Texts.CollectClipboard && Texts.Items.Count == 0) { Notice("文字信封还是空的，可从托盘开启「收集文字」", 2, true); return; }
             Shelf.Reveal(true, false, 0);
             Shelf.ChoosingTexts = true;
             TextWindow = new TextWindow(Texts, Shelf);
@@ -596,18 +707,21 @@ namespace ScreenLine
                             }
                             catch { File.Delete(copy); throw; }
                         }
+                        bool fromPin = Shelf.IsPinned(item.Path);
+                        bool wasRevealed = Shelf.Revealed;
                         var window = new ImageEditorWindow(item.Path, Gallery.Store, RefreshEditedImage, Captures.IgnoreCurrentClipboard, OpenOcr);
                         Editors.Add(window);
                         window.Closed += delegate
                         {
                             Editors.Remove(window);
-                            if (!window.ReturnBounds.IsEmpty) Shelf.ShowEditedImage(window.ImagePath, window.ReturnBounds, window.ReturnPicture);
+                            if (fromPin) { if (!disposed && wasRevealed) Shelf.Reveal(true, false, 2, true); }
+                            else if (!window.ReturnBounds.IsEmpty) Shelf.ShowEditedImage(window.ImagePath, window.ReturnBounds, window.ReturnPicture);
                         };
                         Shelf.Reveal(false, false, 0);
                         window.Present();
                         break;
                     case ShotAction.Ocr:
-                        OpenOcr(item.Path, null);
+                        OpenOcr(item.Path, null, null);
                         break;
                     case ShotAction.Save:
                         var dialog = new SaveFileDialog { Title = "保存副本", FileName = Path.GetFileName(item.Path), Filter = "图片|*" + Path.GetExtension(item.Path), OverwritePrompt = true };
@@ -626,13 +740,48 @@ namespace ScreenLine
                         break;
                 }
             }
-            catch (Exception error) { Gallery.Store.Log(error); Notice("操作未完成：" + error.Message); }
+            catch (Exception error) { Gallery.Store.Log(error); Notice("操作未完成：" + error.Message, 5); }
         }
 
-        void OpenOcr(string path, Window owner)
+        void OpenOcr(string path, byte[] imageBytes, Window owner)
         {
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-            var ocrWindow = new OcrResultWindow(path, Gallery.Store, text => Texts.Add(text), owner);
+            if (imageBytes == null && (string.IsNullOrEmpty(path) || !File.Exists(path))) return;
+            bool offsetNew = false;
+            if (owner != null)
+            {
+                var edited = ocrWindows.Find(w => ReferenceEquals(w.Owner, owner) && w.HasUserEdits);
+                if (edited != null)
+                {
+                    if (edited.WindowState == WindowState.Minimized) edited.WindowState = WindowState.Normal;
+                    edited.Activate();
+                    Notice("已有正在编辑的识别结果，已为你切回");
+                    return;
+                }
+                foreach (var prior in ocrWindows.Where(w => ReferenceEquals(w.Owner, owner)).ToArray()) prior.Close();
+            }
+            else if (imageBytes != null)
+            {
+                foreach (var prior in ocrWindows.Where(w => w.Owner == null && !w.FromFile && !w.HasUserEdits).ToArray()) prior.Close();
+                offsetNew = ocrWindows.Any(w => w.Owner == null && !w.FromFile && w.HasUserEdits);
+            }
+            else
+            {
+                var existing = ocrWindows.Find(w => w.Owner == null && w.FromFile && FileRules.SameFile(w.SourcePath, path));
+                if (existing != null)
+                {
+                    if (!existing.CanRetry || existing.HasUserEdits)
+                    {
+                        if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
+                        existing.Activate();
+                        return;
+                    }
+                    existing.Close();
+                }
+            }
+            var ocrWindow = new OcrResultWindow(path, Gallery.Store, text => Texts.Add(text), owner, imageBytes);
+            if (offsetNew) ocrWindow.Loaded += delegate { ocrWindow.Left += 28; ocrWindow.Top += 28; };
+            ocrWindows.Add(ocrWindow);
+            ocrWindow.Closed += delegate { ocrWindows.Remove(ocrWindow); };
             ocrWindow.Show();
             ocrWindow.Activate();
         }
@@ -670,6 +819,7 @@ namespace ScreenLine
             if (Settings != null) Settings.Close();
             if (notice != null) notice.Close();
             foreach (var editor in Editors.ToArray()) editor.CloseWithoutPrompt();
+            foreach (var ocrWindow in ocrWindows.ToArray()) ocrWindow.Close();
             TrayMenu.Close();
             Gallery.Changed -= CheckCacheLimit;
             Texts.Changed -= Shelf.UpdateTexts;

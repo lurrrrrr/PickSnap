@@ -21,6 +21,7 @@ namespace ScreenLine
         internal TextBlock UpdateStatusText { get; private set; }
         internal Button CheckUpdateButton { get; private set; }
         internal Button ViewUpdateButton { get; private set; }
+        Button releasePageLink;
         TextBlock updateTime;
         ProgressBar updateProgress;
 
@@ -32,7 +33,7 @@ namespace ScreenLine
             var screen = WindowsNative.ScreenAtPointer(); double dpi = WindowsNative.MonitorScale(screen);
             Width = Math.Min(900, screen.WorkingArea.Width / dpi - 32); Height = Math.Min(700, screen.WorkingArea.Height / dpi - 32);
             MinWidth = Math.Min(760, Width); MinHeight = Math.Min(420, Height);
-            WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = false;
+            LightTheme.CenterOnPointerScreen(this); Topmost = false;
             LightTheme.Polish(this); System.Windows.Automation.AutomationProperties.SetAutomationId(this, "PickSnapSettings");
             var root = new Grid(); root.RowDefinitions.Add(new RowDefinition()); root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var body = new Grid(); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) }); body.ColumnDefinitions.Add(new ColumnDefinition());
@@ -134,6 +135,8 @@ namespace ScreenLine
             updateTime = new TextBlock { Foreground = LightTheme.Brush("#65717F"), FontSize = 12 }; body.Children.Add(updateTime);
             updateProgress = new ProgressBar { Height = 3, IsIndeterminate = true, Foreground = LightTheme.Brush("#2463AE"), Margin = new Thickness(0, 12, 0, 0) }; body.Children.Add(updateProgress);
             ViewUpdateButton = LightTheme.Button("查看更新说明 ›", controller.ShowUpdate); ViewUpdateButton.Style = LightTheme.LinkStyle; ViewUpdateButton.Width = ActionWidth; ViewUpdateButton.HorizontalAlignment = HorizontalAlignment.Right; ViewUpdateButton.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(ViewUpdateButton);
+            releasePageLink = LightTheme.Button("打开发布页 ›", delegate { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppUpdates.Repository + "/releases") { UseShellExecute = true }); });
+            releasePageLink.Style = LightTheme.LinkStyle; releasePageLink.Width = ActionWidth; releasePageLink.HorizontalAlignment = HorizontalAlignment.Right; releasePageLink.Margin = new Thickness(0, 8, 0, 0); releasePageLink.Visibility = Visibility.Collapsed; body.Children.Add(releasePageLink);
             page.Children.Add(new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E0E4EA"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12), Child = body });
             RefreshUpdateStatus();
         }
@@ -148,6 +151,7 @@ namespace ScreenLine
             updateTime.Text = result.CheckedAt == default(DateTime) ? "" : "上次检查 " + result.CheckedAt.ToString("MM-dd HH:mm");
             updateProgress.Visibility = checking ? Visibility.Visible : Visibility.Collapsed;
             ViewUpdateButton.Visibility = result.Phase == UpdateCheckPhase.Available ? Visibility.Visible : Visibility.Collapsed;
+            if (releasePageLink != null) releasePageLink.Visibility = result.Phase == UpdateCheckPhase.Failed ? Visibility.Visible : Visibility.Collapsed;
         }
         void Description(string value) { page.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 20, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(0, 0, 0, 14) }); }
         void SetFeedback(string message) { feedback.Text = message; feedback.Visibility = Visibility.Visible; }

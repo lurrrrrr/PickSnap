@@ -294,6 +294,12 @@ namespace ScreenLine
                 if (wasBand) e.Handled = true; // 框选结束吞掉释放事件，避免落到缩略图上误触发单击。
                 // 未拖动的 Ctrl+单击什么都不做——Click 已由按钮正常发出。
             };
+            left.LostMouseCapture += delegate
+            {
+                if (!bandActive && bandStart == null) return;
+                bandStart = null; bandActive = false; band.Visibility = Visibility.Collapsed; bandScroll.Stop(); bandTouched.Clear();
+            };
+            Closed += delegate { bandScroll.Stop(); };
             content.Children.Add(left);
             scroll.ScrollChanged += delegate { UpdateThumbnails(); };
             Loaded += delegate { UpdateThumbnails(); if (previewItem != null) ShowPreview(previewItem); };
@@ -387,6 +393,7 @@ namespace ScreenLine
             };
             grip.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
             {
+                if (!resizing) return;
                 if (resizeScheduled) { CompositionTarget.Rendering -= applyResize; resizeScheduled = false; }
                 resizing = false;
                 Width = pendingWidth; Height = pendingHeight;
@@ -447,7 +454,7 @@ namespace ScreenLine
                 }
                 // 选中之后不用去摸底部按钮：Delete 删除、Enter 挂上绳子。
                 if (e.Key == Key.Delete && selected.Count > 0) { DeleteSelected(); e.Handled = true; return; }
-                if (e.Key == Key.Enter && selected.Count > 0) { Mount(); e.Handled = true; return; }
+                if (e.Key == Key.Enter && selected.Count > 0 && !(Keyboard.FocusedElement is System.Windows.Controls.Primitives.ButtonBase)) { Mount(); e.Handled = true; return; }
                 if (e.Key == Key.Escape) Close();
             };
             // 拖动区不再只有标题那一条：整块面板上凡是"没有交互含义"的地方都能拖走——

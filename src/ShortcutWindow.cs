@@ -44,6 +44,7 @@ namespace ScreenLine
                 if (save(Modifiers, VirtualKey)) Close(); else error.Text = saveError == null ? "组合键已被占用，请换一组。" : saveError();
             }, "primary");
             SaveButton.HorizontalAlignment = HorizontalAlignment.Right; body.Children.Add(SaveButton); Content = body;
+            PreviewKeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
             Input.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Key == Key.Tab) return;
@@ -52,9 +53,10 @@ namespace ScreenLine
                 Key pressed = e.Key == Key.System ? e.SystemKey : e.Key;
                 if (pressed == Key.LeftCtrl || pressed == Key.RightCtrl || pressed == Key.LeftAlt || pressed == Key.RightAlt || pressed == Key.LeftShift || pressed == Key.RightShift || pressed == Key.LWin || pressed == Key.RWin) return;
                 uint mods = (uint)Keyboard.Modifiers;
-                // WPF 的 Alt/Control/Shift/Windows 位与 RegisterHotKey 一致。
-                if (mods == 0 || pressed == Key.Escape || pressed == Key.Tab) { error.Text = "请使用 Ctrl、Alt、Shift 或 Win 搭配其他按键。"; return; }
-                Modifiers = mods; VirtualKey = (uint)KeyInterop.VirtualKeyFromKey(pressed); Input.Text = Label(mods, VirtualKey); error.Text = CommonShortcutWarning(mods, VirtualKey);
+                uint vk = (uint)KeyInterop.VirtualKeyFromKey(pressed);
+                // WPF 的 Alt/Control/Shift/Windows 位与 RegisterHotKey 一致；过滤不可注册的控制键（<0x20）。
+                if (mods == 0 || pressed == Key.Escape || pressed == Key.Tab || vk < 0x20) { error.Text = "请使用 Ctrl、Alt、Shift 或 Win 搭配字母、数字或功能键。"; return; }
+                Modifiers = mods; VirtualKey = vk; Input.Text = Label(mods, VirtualKey); error.Text = CommonShortcutWarning(mods, VirtualKey);
             };
             Loaded += delegate { Activate(); WindowsNative.ActivateEditor(new System.Windows.Interop.WindowInteropHelper(this).Handle); Input.Focus(); };
         }

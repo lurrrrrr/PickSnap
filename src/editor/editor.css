@@ -232,6 +232,7 @@ html[data-theme="dark"] body[data-mode="finetune"] #editor .FIE_tools-bar button
 html[data-theme="dark"] body[data-mode="finetune"] #editor .FIE_tools-bar [role="button"]:hover,
 html[data-mode="dark"] body[data-mode="finetune"] #editor .FIE_tools-bar button:hover{background:#2a303a!important;color:#fff!important}
 html[data-theme="dark"] body[data-mode="finetune"] #editor .FIE_tools-bar [aria-selected="true"]{background:#22364d!important;border:1px solid #3a5b82!important;color:#8cc0f8!important;box-shadow:none!important}
+html[data-theme="dark"] body[data-mode="finetune"] #editor .FIE_tool-options-wrapper label{color:#a6b0bc!important}
 html[data-theme="dark"] body[data-mode="finetune"] #editor .FIE_tool-options-wrapper input{background:transparent!important;border:0!important;color:#dde2ea!important}
 html[data-theme="dark"] body[data-mode="finetune"] #editor .FIE_tools-bar [aria-selected="true"] *{color:#8cc0f8!important;fill:currentColor}
 html[data-theme="dark"] body[data-mode="filters"] #editor .FIE_filters-item canvas{box-shadow:0 0 0 1px #ffffff24!important}
@@ -255,6 +256,8 @@ html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-LabelPrimary{color:#e7e
 html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-LabelSecondary{color:#8f99a6!important}
 html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-Icon{background:#2b3b4e!important}
 html[data-theme="dark"] .SfxModal-Wrapper .SfxModalTitle-Icon svg{color:#6ea8eb!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxButton-root:first-child{background:#2a2f37!important;border-color:#424a56!important;color:#dce2ea!important}
+html[data-theme="dark"] .SfxModal-Wrapper .SfxButton-root:first-child:hover{background:#383f4b!important;border-color:#5e6878!important;color:#fff!important}
 html[data-theme="dark"] .SfxModal-Wrapper .SfxButton-root:last-child{background:#346bb8!important;border-color:#346bb8!important;color:#fff!important}
 html[data-theme="dark"] .SfxModal-Wrapper .SfxButton-root:last-child:hover{background:#4079c8!important;border-color:#4079c8!important;color:#fff!important}
 html[data-theme="dark"] #SfxPopper .SfxMenu-root{background:#23262b!important;border:1px solid #3a4048!important}

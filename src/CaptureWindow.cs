@@ -129,11 +129,21 @@ namespace ScreenLine
         }
     }
 
+    internal enum CaptureIntent { Normal, Ocr, Pin }
+
+    internal sealed class CaptureOutcome
+    {
+        public BitmapSource Image;
+        public CaptureIntent Intent;
+        public Rect ScreenRect;
+    }
+
     internal sealed class CaptureWindow : Window
     {
         internal readonly CaptureSurface Surface = new CaptureSurface();
         internal readonly Dictionary<string, Button> Tools = new Dictionary<string, Button>();
-        readonly TaskCompletionSource<BitmapSource> completion = new TaskCompletionSource<BitmapSource>(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly TaskCompletionSource<CaptureOutcome> completion = new TaskCompletionSource<CaptureOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly Forms.Screen screen;
         readonly Canvas controls = new Canvas();
         readonly Border toolbar;
         readonly TextBlock dimensions = new TextBlock { Foreground = Brushes.White, FontSize = 12, Margin = new Thickness(8, 4, 8, 4) };
@@ -154,6 +164,7 @@ namespace ScreenLine
 
         internal CaptureWindow(Forms.Screen screen, BitmapSource picture = null)
         {
+            this.screen = screen;
             scale = WindowsNative.MonitorScale(screen);
             Title = "区域截图 · PickSnap";
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false;
@@ -183,7 +194,7 @@ namespace ScreenLine
                 var ring = new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(9), BorderBrush = LightTheme.Brush("#2463AE"), BorderThickness = new Thickness(i == 0 ? 1.5 : 0),
                     Child = new Ellipse { Width = 11, Height = 11, Fill = new SolidColorBrush(current), Stroke = LightTheme.Brush("#C8CFD8"), StrokeThickness = 0.6 } };
                 swatches.Add(ring);
-                var swatch = LightTheme.Button("", delegate { color = current; text.Foreground = new SolidColorBrush(color); foreach (var item in swatches) item.BorderThickness = new Thickness(item == ring ? 1.5 : 0); }, "quiet");
+                var swatch = LightTheme.Button("", delegate { color = current; text.Foreground = new SolidColorBrush(color); text.Background = current == Colors.White ? new SolidColorBrush(Color.FromArgb(180, 24, 28, 36)) : Brushes.White; foreach (var item in swatches) item.BorderThickness = new Thickness(item == ring ? 1.5 : 0); }, "quiet");
                 swatch.Content = ring; swatch.Width = 21; swatch.MinWidth = 0; swatch.Height = 32; swatch.Padding = new Thickness(0); swatch.Focusable = false;
                 swatch.ToolTip = colorNames[i]; AutomationProperties.SetName(swatch, colorNames[i]); options.Children.Add(swatch);
             }
@@ -203,7 +214,11 @@ namespace ScreenLine
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
             actions.Children.Add(Divider());
             actions.Children.Add(AddButton("撤销", Undo)); actions.Children.Add(AddButton("重做", Redo));
-            actions.Children.Add(AddButton("另存", SaveAs)); actions.Children.Add(AddButton("取消", Close));
+            actions.Children.Add(AddButton("另存", SaveAs));
+            actions.Children.Add(Divider());
+            actions.Children.Add(AddButton("识别文字", delegate { FinishWith(CaptureIntent.Ocr); }));
+            actions.Children.Add(AddButton("贴图", delegate { FinishWith(CaptureIntent.Pin); }));
+            actions.Children.Add(AddButton("取消", Close));
             var done = AddButton("完成", Finish); done.Tag = "primary"; actions.Children.Add(done);
             rows.Children.Add(actions);
             toolbar = new Border { Child = rows, Background = LightTheme.Brush("#FFFFFF"), CornerRadius = new CornerRadius(9), Padding = new Thickness(5), Visibility = Visibility.Collapsed,
@@ -214,6 +229,15 @@ namespace ScreenLine
             controls.Children.Add(badge); controls.Children.Add(text);
             dimensions.Text = "点击窗口或拖拽选区 · Esc 取消"; Canvas.SetLeft(badge, 20); Canvas.SetTop(badge, 20);
             Surface.MouseLeftButtonDown += Down; Surface.MouseMove += Move; Surface.MouseLeftButtonUp += Up;
+            Surface.LostMouseCapture += delegate
+            {
+                if (!selecting && !drawing) return;
+                selecting = moving = drawing = false;
+                Surface.Pending = null;
+                if (Selection.Width < 4 || Selection.Height < 4) Surface.Selection = hovered;
+                Surface.Hover = Rect.Empty;
+                UpdateSelection(true);
+            };
             MouseRightButtonUp += delegate { Close(); };
             text.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { CommitText(); e.Handled = true; } };
             PreviewKeyDown += Keys;
@@ -238,6 +262,8 @@ namespace ScreenLine
                 { "文字", "M4,5 H20 M12,5 V20 M9,20 H15" }, { "马赛克", "M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z" },
                 { "撤销", "M9,8 L5,12 L9,16 M5,12 H15 Q20,12 20,17" }, { "重做", "M15,8 L19,12 L15,16 M19,12 H9 Q4,12 4,17" },
                 { "另存", "M12,3 V15 M8,11 L12,15 L16,11 M4,16 V20 H20 V16" },
+                { "识别文字", "M4,8 V5 Q4,4 5,4 H8 M16,4 H19 Q20,4 20,5 V8 M4,16 V19 Q4,20 5,20 H8 M16,20 H19 Q20,20 20,19 V16 M7,10 H17 M7,14 H13" },
+                { "贴图", "M9,3.5 H15 L14,10 L17.5,13.5 V15 H6.5 V13.5 L10,10 Z M12,15 V20.5" },
                 { "取消", "M6,6 L18,18 M18,6 L6,18" }, { "完成", "M4,12 L9,17 L20,6" }
             };
             var button = LightTheme.Button("", action, "quiet"); button.MinWidth = 0; button.Width = 32; button.Height = 32; button.Padding = new Thickness(0);
@@ -255,9 +281,16 @@ namespace ScreenLine
 
         static Border Divider() { return new Border { Width = 1, Height = 20, Background = LightTheme.Brush("#DCE2EA"), Margin = new Thickness(6, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }; }
 
-        internal Task<BitmapSource> PickAsync() { Show(); return completion.Task; }
+        internal Task<CaptureOutcome> PickOutcomeAsync() { Show(); return completion.Task; }
+        internal async Task<BitmapSource> PickAsync() { var outcome = await PickOutcomeAsync(); return outcome == null ? null : outcome.Image; }
 
         internal static async Task<BitmapSource> PickAcrossScreens(Action<CaptureWindow> track)
+        {
+            var outcome = await PickOutcomeAcrossScreens(track);
+            return outcome == null ? null : outcome.Image;
+        }
+
+        internal static async Task<CaptureOutcome> PickOutcomeAcrossScreens(Action<CaptureWindow> track)
         {
             // 在显示任一遮罩前读完各屏，避免把另一块屏的截图界面也截进去。
             var screens = WindowsNative.Screens;
@@ -278,7 +311,7 @@ namespace ScreenLine
                         }
                     };
                 }
-                var tasks = overlays.Select(w => w.PickAsync()).ToArray();
+                var tasks = overlays.Select(w => w.PickOutcomeAsync()).ToArray();
                 var display = WindowsNative.ScreenAtPointer(); int active = Array.FindIndex(screens, s => s.DeviceName == display.DeviceName);
                 var first = overlays[Math.Max(0, active)]; track(first); first.Activate(); first.Focus();
                 var completed = await Task.WhenAny(tasks);
@@ -317,7 +350,7 @@ namespace ScreenLine
             if (tool == "文字" && !Selection.IsEmpty && Selection.Contains(start))
             {
                 textOrigin = start; Canvas.SetLeft(text, start.X / scale); Canvas.SetTop(text, start.Y / scale);
-                text.Foreground = new SolidColorBrush(color); text.Visibility = Visibility.Visible; text.Focus(); return;
+                text.Foreground = new SolidColorBrush(color); text.Background = color == Colors.White ? new SolidColorBrush(Color.FromArgb(180, 24, 28, 36)) : Brushes.White; text.Visibility = Visibility.Visible; text.Focus(); return;
             }
             if (tool == "选择" || Selection.IsEmpty)
             {
@@ -335,7 +368,7 @@ namespace ScreenLine
                 Surface.Pending = new CaptureMark { Tool = tool, Start = start, End = start, Color = color, Size = thickness * scale };
                 Surface.Pending.Points.Add(start);
             }
-            Surface.CaptureMouse(); e.Handled = true;
+            if (selecting || drawing) { Surface.CaptureMouse(); e.Handled = true; }
         }
 
         void Move(object sender, MouseEventArgs e)
@@ -430,10 +463,17 @@ namespace ScreenLine
             catch (Exception error) { MessageBox.Show(this, "无法保存截图：" + error.Message, "PickSnap", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
 
-        void Finish()
+        void Finish() { FinishWith(CaptureIntent.Normal); }
+
+        void FinishWith(CaptureIntent intent)
         {
             if (finished || Selection.IsEmpty) return;
-            CommitText(); var result = Surface.Export(); finished = true; completion.TrySetResult(result); Close();
+            CommitText();
+            var result = Surface.Export();
+            var rect = new Rect(screen.Bounds.Left + Selection.Left, screen.Bounds.Top + Selection.Top, Selection.Width, Selection.Height);
+            finished = true;
+            completion.TrySetResult(new CaptureOutcome { Image = result, Intent = intent, ScreenRect = rect });
+            Close();
         }
 
         void Keys(object sender, KeyEventArgs e)

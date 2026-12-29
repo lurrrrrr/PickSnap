@@ -8,7 +8,11 @@ if ((Test-Path -LiteralPath (Join-Path $sourcePath 'data')) -or (Test-Path -Lite
 if (-not (Test-Path -LiteralPath (Join-Path $sourcePath 'PickSnap.exe'))) { throw '安装文件不完整，请先完整解压安装包。' }
 $framework = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full'
 if ($framework.Release -lt 528040) { throw '请先安装 .NET Framework 4.8。' }
-$running = @(Get-CimInstance Win32_Process -Filter "Name = 'PickSnap.exe'")
+$targetExe = Join-Path $installPath 'PickSnap.exe'
+$currentSession = [Diagnostics.Process]::GetCurrentProcess().SessionId
+$running = @(Get-CimInstance Win32_Process -Filter "Name = 'PickSnap.exe'" | Where-Object {
+    $_.SessionId -eq $currentSession -or ($_.ExecutablePath -and $_.ExecutablePath.Equals($targetExe, [StringComparison]::OrdinalIgnoreCase))
+})
 if ($running.Count) { throw '请先从托盘退出 PickSnap，再重新安装。' }
 if ((Test-Path -LiteralPath $installPath) -and ((Get-Item -LiteralPath $installPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '安装目录不能是目录链接。' }
 New-Item -ItemType Directory -Path $installPath -Force | Out-Null

@@ -134,8 +134,10 @@ namespace ScreenLine
                 var frame = new Border { Width = 44, Height = 32, CornerRadius = new CornerRadius(4),
                     Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#DCE2EA"), BorderThickness = new Thickness(0.7), Padding = new Thickness(2) };
                 var image = gallery.Items.Skip(i).FirstOrDefault() ?? gallery.Items.FirstOrDefault();
-                frame.Child = image == null ? (UIElement)new Border { Background = LightTheme.Brush("#DCE5F1"), CornerRadius = new CornerRadius(2) }
-                    : new Image { Source = image.Image.Thumbnail, Stretch = Stretch.Uniform, ClipToBounds = true };
+                System.Windows.Media.Imaging.BitmapSource thumb = null;
+                if (image != null) { try { thumb = image.Image.Thumbnail; } catch { thumb = null; } }
+                frame.Child = thumb == null ? (UIElement)new Border { Background = LightTheme.Brush("#DCE5F1"), CornerRadius = new CornerRadius(2) }
+                    : new Image { Source = thumb, Stretch = Stretch.Uniform, ClipToBounds = true };
                 double x = 6 + i * 59, y = 27 + (i == 1 ? 2 : 0);
                 canvas.Children.Add(frame); Canvas.SetLeft(frame, x); Canvas.SetTop(frame, y);
                 var clip = new ClothesClip(theme, i) { RenderTransform = new ScaleTransform(0.42, 0.42) };

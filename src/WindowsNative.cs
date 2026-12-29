@@ -195,6 +195,7 @@ namespace ScreenLine
 
         public static bool FullScreen(Forms.Screen screen, IntPtr overlay)
         {
+            if (screen == null) return false;
             IntPtr foreground = GetForegroundWindow();
             if (foreground == IntPtr.Zero || foreground == overlay || foreground == GetShellWindow() || WindowProcess(foreground) == WindowProcess(overlay)) return false;
             var name = new StringBuilder(128);

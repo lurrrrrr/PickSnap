@@ -91,6 +91,8 @@ namespace ScreenLine
             Run("Editor supports dark theme, 1:1 view and lossless non-filter pipeline", EditorClarityAndTheme);
             Run("Capture text Esc cancels input only and pinned frame adapts to dark mode", CaptureTextEscAndPinnedDarkFrame);
             Run("Built-in offline OCR cleans CJK text and renders cleanly", BuiltInOcr);
+            Run("Pinned text notes stay on top and survive 100-item trim; capture toolbar has OCR and Pin", PinnedNotesAndCaptureToolbar);
+            Run("Audit fixes: text safety, persisted 12h update throttle, direct-pin capacity and pinned reveal", AuditRegressions);
             Run("Manual update checks share pending work and retain inline results", SharedUpdateCheck);
             Run("Update failures and available releases have distinct inline states", UpdateStates);
             Run("Confirmed updates install automatically after download", DownloadAutoInstall);
@@ -317,7 +319,8 @@ namespace ScreenLine
                 Check(!controller.Shelf.BasketButton.IsVisible && !controller.Shelf.TextButton.IsVisible, "disabled accessory is still hanging");
                 Check(controller.Gallery.Collected.Count == 1 && controller.Texts.Items.Count == 1, "disabling collection removed saved content");
                 controller.ShowTexts(); Check(controller.TextWindow != null, "saved text cannot be opened from tray"); controller.TextWindow.Close();
-                controller.Texts.RemoveUndoable(controller.Texts.Items.ToArray()); controller.SetClipboardText(true); controller.ShowTexts(); Check(controller.TextWindow == null, "empty tray envelope opened a blank panel");
+                controller.Texts.RemoveUndoable(controller.Texts.Items.ToArray()); controller.ShowTexts(); Check(controller.TextWindow == null, "disabled empty tray envelope opened a blank panel");
+                controller.SetClipboardText(true); controller.ShowTexts(); Check(controller.TextWindow != null, "enabled empty envelope should open for + New note"); controller.TextWindow.Close();
             }});
         }
         static void DefaultsAndCleanup()
@@ -1013,6 +1016,134 @@ namespace ScreenLine
                 win.Show(); win.UpdateLayout();
                 Check(win.ResultBox != null, "OCR result window missing text box");
                 win.Close();
+            });
+        }
+        static void PinnedNotesAndCaptureToolbar()
+        {
+            Temporary(dir => {
+                var store = new StateStore(Path.Combine(dir, "data"));
+                var texts = new TextCollection(store);
+                var pinned = texts.AddNew("Pinned Template");
+                texts.TogglePin(pinned);
+                Check(pinned.IsPinned, "TogglePin did not mark item as pinned");
+                for (int i = 0; i < 105; i++) texts.Add("clip-" + i);
+                Check(texts.Items.Count == 100 && texts.Items.Contains(pinned), "pinned note was evicted by 100-item trim");
+            });
+            var screen = WindowsNative.Screens[0];
+            var capture = new CaptureWindow(screen, BitmapSource.Create(screen.Bounds.Width, screen.Bounds.Height, 96, 96, PixelFormats.Bgra32, null, new byte[screen.Bounds.Width * screen.Bounds.Height * 4], screen.Bounds.Width * 4));
+            Check(capture.Tools.ContainsKey("识别文字") && capture.Tools.ContainsKey("贴图"), "capture toolbar is missing OCR or Pin button");
+            capture.Close();
+        }
+        static void AuditRegressions()
+        {
+            Temporary(dir => {
+                var store = new StateStore(Path.Combine(dir, "data"));
+                var texts = new TextCollection(store);
+                // 1. Pinned cap = 50, and clearing text in Update() never silently deletes the item.
+                for (int i = 0; i < TextCollection.MaxPinned + 5; i++)
+                {
+                    var item = texts.AddNew("note-" + i);
+                    bool ok = texts.TogglePin(item);
+                    if (i < TextCollection.MaxPinned) Check(ok && item.IsPinned, "pin failed before cap");
+                    else Check(!ok && !item.IsPinned, "pin exceeded MaxPinned cap");
+                }
+                var first = texts.Items[0];
+                texts.Update(first, "   ");
+                Check(texts.Items.Contains(first) && !string.IsNullOrWhiteSpace(first.Content), "empty Update() silently deleted note");
+                // Legacy full-pinned state is normalized on load and stays strictly capped at 100 across repeated Adds.
+                foreach (var item in texts.Items) item.IsPinned = true;
+                while (texts.Items.Count < TextCollection.MaxItems) texts.Items.Add(new TextItem { Id = Guid.NewGuid().ToString("N"), Content = "legacy-" + texts.Items.Count, CreatedUtc = DateTime.UtcNow, IsPinned = true });
+                store.Save();
+                var reloadedStore = new StateStore(Path.Combine(dir, "data"));
+                Check(reloadedStore.State.Texts.Count(t => t.IsPinned) <= TextCollection.MaxPinned, "reloaded legacy state exceeded MaxPinned");
+                var texts2 = new TextCollection(reloadedStore);
+                TextItem fresh = null;
+                for (int k = 0; k < 5; k++) fresh = texts2.Add("brand-new-clip-" + k);
+                Check(texts2.Items.Count == TextCollection.MaxItems && texts2.Items.Contains(fresh), "full-capacity repeated Add violated 100 limit or dropped fresh text");
+
+                // 2. Delete + Update never resurrects; Undo/Redo at 100 capacity retains restored items accurately.
+                var shelf = new ShelfWindow(new Gallery(reloadedStore), delegate { }, delegate { }); shelf.Show();
+                var panel = new TextWindow(texts2, shelf); panel.Show(); Pump(60);
+                var victims = new[] { texts2.Items[0], texts2.Items[1] };
+                texts2.History.Delete(victims);
+                texts2.Update(victims[0], "should-not-resurrect");
+                Check(!texts2.Items.Contains(victims[0]) && texts2.History.PendingCount == 2, "Update() resurrected deleted item or broke undo stack");
+                panel.Close();
+                // Refill back to 100 before undoing, then verify Undo restores both and Redo removes both cleanly.
+                texts2.Add("filler-1"); texts2.Add("filler-2");
+                Check(texts2.Items.Count == TextCollection.MaxItems, "refill did not reach MaxItems");
+                var reopened = new TextWindow(texts2, shelf); reopened.Show(); Pump(60);
+                Check(texts2.History.PendingCount == 2, "undo history did not survive TextWindow close");
+                reopened.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(reopened), Environment.TickCount, System.Windows.Input.Key.Y) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+                Check(!reopened.Feedback.Contains("0 条"), "Ctrl+Y fired disabled redo");
+                int restored = texts2.History.Undo(true);
+                Check(restored == 2 && texts2.Items.Count == TextCollection.MaxItems && texts2.Items.Contains(victims[0]) && texts2.Items.Contains(victims[1]), "full-capacity undo failed to retain restored items");
+                Check(texts2.History.Redo() == 2, "redo after full-capacity undo failed");
+                reopened.Close();
+
+                // 3. Reveal() preserves pinned=true on background peek, clears pinned=false on quiet modal return.
+                shelf.Reveal(true, true, 0);
+                shelf.Reveal(true, false, 2);
+                var pinnedField = typeof(ShelfWindow).GetField("pinned", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Check((bool)pinnedField.GetValue(shelf), "background Reveal(true, false) clobbered manual pinned flag");
+                shelf.Reveal(true, false, 2, true);
+                Check(!(bool)pinnedField.GetValue(shelf), "quiet modal return Reveal(true, false, 2, true) left rope permanently pinned");
+                shelf.Close();
+
+                // 4. Persisted 12-hour update delay, future-clock clamp, failure persistence across restart, and 30m retry backoff.
+                var now = DateTime.UtcNow;
+                reloadedStore.State.LastUpdateCheckUtc = now.AddHours(-2).ToString("o");
+                reloadedStore.State.LastConfirmedVersion = AppUpdates.CurrentVersion;
+                reloadedStore.State.LastConfirmedAt = "2026-12-29 18:00";
+                var delay = DesktopController.NextAutomaticUpdateDelay(reloadedStore.State, now);
+                Check(delay > TimeSpan.FromHours(9) && delay <= TimeSpan.FromHours(10.1), "persisted 12h update delay miscalculated: " + delay);
+                reloadedStore.State.LastUpdateCheckUtc = now.AddYears(10).ToString("o");
+                Check(DesktopController.NextAutomaticUpdateDelay(reloadedStore.State, now) == TimeSpan.FromSeconds(15), "future timestamp was not clamped to 15s");
+                reloadedStore.State.LastUpdateCheckUtc = now.AddHours(-2).ToString("o");
+                var init = DesktopController.InitialUpdateStatus(reloadedStore.State);
+                Check(init.CheckedAt != default(DateTime) && init.Message.Contains("最新版本"), "startup update status ignored persisted confirmation");
+                var handler = new DelayedHandler();
+                using (var controller = new DesktopController(reloadedStore, Path.Combine(dir, "Screenshots"), false, new AppUpdates(handler)))
+                {
+                    var check = controller.CheckForUpdates(true);
+                    handler.Response.SetResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+                    Await(check);
+                    Check(controller.LastUpdateCheck.Message.Contains("检查失败") && controller.LastUpdateCheck.Message.Contains("2026-12-29 18:00"), "failed check omitted LastConfirmedAt context");
+                }
+                // Simulate app restart after failed check: must restore Failed phase and 30m retry backoff (not 12h).
+                var afterRestart = new StateStore(Path.Combine(dir, "data"));
+                var restartStatus = DesktopController.InitialUpdateStatus(afterRestart.State);
+                Check(restartStatus.Phase == UpdateCheckPhase.Failed && restartStatus.Message.Contains("检查失败") && restartStatus.Message.Contains("2026-12-29 18:00"), "restart lost persisted update failure state");
+                var retryDelay = DesktopController.NextAutomaticUpdateDelay(afterRestart.State, DateTime.UtcNow);
+                Check(retryDelay > TimeSpan.FromMinutes(25) && retryDelay <= TimeSpan.FromMinutes(30), "failed update check backoff was not 30m: " + retryDelay);
+
+                // 5. Real TextReaderWindow tests: singleton tracking, FlushAndClose preserves last-350ms typing in undo, evicted item warns instead of false auto-save.
+                var target = texts2.AddNew("before-edit");
+                var editorWin = new TextReaderWindow(target, reloadedStore, updated => texts2.Update(target, updated));
+                editorWin.Show(); Pump(40);
+                Check(TextReaderWindow.FocusOpen(target.Id), "singleton FocusOpen did not find open editor");
+                editorWin.FullText.Text = "edited-within-350ms";
+                TextReaderWindow.FlushAndClose(new[] { target.Id });
+                texts2.History.Delete(new[] { target });
+                Check(!texts2.Items.Contains(target) && target.Content == "edited-within-350ms", "FlushAndClose lost last-350ms edit or resurrected item");
+                Check(texts2.History.Undo(true) == 1 && texts2.Items.Contains(target) && target.Content == "edited-within-350ms", "undo did not restore flushed edit");
+                // Evict item while editor is open -> clicking Save must KEEP window open with red warning (not close & lose text).
+                var evictedWin = new TextReaderWindow(target, reloadedStore, updated => texts2.Update(target, updated));
+                evictedWin.Show(); Pump(40);
+                texts2.Remove(target);
+                evictedWin.FullText.Text = "typed-after-eviction";
+                var saveBtn = Descendants(evictedWin).OfType<Button>().Single(b => (b.Content as string) == "保存");
+                saveBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(220);
+                Check(evictedWin.IsVisible && !texts2.Items.Contains(target) && evictedWin.SummaryText.Text.Contains("未保存"), "evicted editor closed on Save or lost warning after summaryTimer");
+                evictedWin.Close();
+
+                // 6. Null entries in Images/Collection in state.json are scrubbed before Distinct/Start.
+                string nullDir = Path.Combine(dir, "null-state");
+                Directory.CreateDirectory(nullDir);
+                File.WriteAllText(Path.Combine(nullDir, "state.json"), "{\"Images\":[null,\"\"],\"Collection\":[null],\"Texts\":[null]}");
+                var cleanStore = new StateStore(nullDir);
+                Check(cleanStore.State.Images.Count == 0 && cleanStore.State.Collection.Count == 0 && cleanStore.State.Texts.Count == 0, "null entries in state.json were not scrubbed");
             });
         }
     }

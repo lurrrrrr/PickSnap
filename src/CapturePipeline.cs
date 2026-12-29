@@ -78,6 +78,8 @@ namespace ScreenLine
                 try { gallery.Store.Save(); } catch { gallery.Store.State.CollectClipboard = previous; gallery.Store.State.CollectScreenshotFiles = previousFolder; throw; }
                 clipboardSequence = WindowsNative.GetClipboardSequenceNumber();
                 clipboardDue = DateTime.MaxValue;
+                clipboardLastFingerprint = null;
+                clipboardLastCommitAt = DateTime.MinValue;
                 if (!value) { clipboardStaged = null; clipboardStagedBytes = null; pending.Clear(); fileDue.Clear(); }
                 gallery.Notify();
             }
@@ -249,7 +251,7 @@ namespace ScreenLine
             if (Arrived != null) Arrived(item, null);
         }
 
-        public async Task<string> AcceptCapture(BitmapSource picture)
+        public async Task<string> AcceptCapture(BitmapSource picture, bool announce = true, Action<string> beforeAdd = null, Action<string> onAddFailed = null)
         {
             byte[] png = await Task.Run(() => ImageContent.EncodeClipboard(picture));
             ImageContent image = await Task.Run(() => ImageContent.Decode(png));
@@ -258,10 +260,22 @@ namespace ScreenLine
             await Task.Run(() => File.WriteAllBytes(path, png));
             if (disposed) return path;
             receipts.Accept(image.Fingerprint, CaptureSource.Clipboard, DateTime.UtcNow);
-            gallery.Add(path, image); if (Arrived != null) Arrived(gallery.Items.Last(), null);
+            if (beforeAdd != null) beforeAdd(path);
+            try { gallery.Add(path, image); }
+            catch { if (onAddFailed != null) onAddFailed(path); throw; }
+            if (announce && Arrived != null) Arrived(gallery.Items.Last(), null);
             var data = new DataObject(); data.SetImage(picture); data.SetData("PNG", new MemoryStream(png)); data.SetData(ClipboardRules.OwnFormat, "1");
             data.SetFileDropList(new System.Collections.Specialized.StringCollection { path });
-            await WindowsClipboard.Write(data); IgnoreCurrentClipboard();
+            try
+            {
+                await WindowsClipboard.Write(data);
+                IgnoreCurrentClipboard();
+            }
+            catch (Exception error)
+            {
+                gallery.Store.Log(error);
+                if (Failed != null) Failed(announce ? "截图已挂上，但复制到剪贴板失败" : "截图已保存，但复制到剪贴板失败");
+            }
             return path;
         }
 

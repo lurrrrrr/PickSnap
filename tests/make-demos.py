@@ -11,22 +11,34 @@ source = project / "build" / "demo-frames"
 output = project / "docs" / "assets"
 output.mkdir(exist_ok=True)
 
-for name in ("rope-pin", "basket", "text-envelope", "free-placement", "horizontal-scroll"):
+demos = (
+    ("rope-interact", False),
+    ("pin-and-basket", False),
+    ("text-and-ocr", True),
+)
+
+for name, per_frame_palette in demos:
     frames = [Image.open(path).convert("RGB") for path in sorted((source / name).glob("*.png"))]
-    durations = [int(value) for value in (source / name / "timing.txt").read_text().splitlines()]
+    durations = [int(value) for value in (source / name / "timing.txt").read_text(encoding="utf-8").splitlines() if value.strip()]
     assert frames and len(frames) == len(durations), f"Incomplete frames: {name}"
-    count = min(len(frames), 12)
-    thumb_height = frames[0].height // 2
-    sample = Image.new("RGB", (550, thumb_height * count))
-    for j in range(count):
-        index = round(j * (len(frames) - 1) / max(1, count - 1))
-        sample.paste(frames[index].resize((550, thumb_height)), (0, j * thumb_height))
-    # Shared colors avoid palette flicker; no dithering keeps UI lettering clean.
-    palette = sample.quantize(colors=192, method=Image.Quantize.MEDIANCUT)
-    converted = [frame.quantize(palette=palette, dither=Image.Dither.NONE) for frame in frames]
+    if per_frame_palette:
+        converted = [frame.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE) for frame in frames]
+    else:
+        step = max(1, len(frames) // 16)
+        sampled = frames[::step]
+        if frames[-1] not in sampled:
+            sampled.append(frames[-1])
+        width, height = frames[0].size
+        mosaic = Image.new("RGB", (width, height * len(sampled)))
+        for idx, frame in enumerate(sampled):
+            mosaic.paste(frame, (0, idx * height))
+        palette = mosaic.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+        converted = [frame.quantize(palette=palette, dither=Image.Dither.NONE) for frame in frames]
     path = output / f"{name}.gif"
-    converted[0].save(path, save_all=True, append_images=converted[1:], duration=durations,
-                      loop=0, optimize=True, disposal=1)
+    kwargs = dict(save_all=True, append_images=converted[1:], duration=durations, loop=0, optimize=True)
+    if per_frame_palette:
+        kwargs["disposal"] = 2
+    converted[0].save(path, **kwargs)
     with Image.open(path) as gif:
         assert gif.size == frames[0].size and gif.n_frames > 1
     print(f"{path.name}: {path.stat().st_size:,} bytes")

@@ -77,8 +77,9 @@ namespace ScreenLine
             Title = "更新 PickSnap"; Width = 560; SizeToContent = SizeToContent.Height;
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
             AllowsTransparency = true; Background = Brushes.Transparent;
-            ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            ShowInTaskbar = false; LightTheme.CenterOnPointerScreen(this);
             FontFamily = new FontFamily("Segoe UI, Microsoft YaHei"); UseLayoutRounding = true;
+            LightTheme.Polish(this);
             AutomationProperties.SetAutomationId(this, "AppUpdate");
             var body = new StackPanel();
             var heading = new Grid();
