@@ -65,18 +65,46 @@ namespace ScreenLine
             { "#667487", "#8A94A2" }, { "#9CAABD", "#5A6675" }, { "#B8C0CC", "#4A525C" },
             { "#C3CCD8", "#4A525C" }, { "#CDD6E1", "#4A525C" }, { "#E5EAF1", "#3A4048" },
             { "#E9EEF4", "#3A4048" }, { "#F4F6F9", "#333940" },
-            // 统一现代蓝主按钮 + 纯中性灰次级按钮 + 现代下拉框（浅色 → 深色映射，保证 WCAG >= 4.5 对比度）。
-            { "#3574D4", "#346BB8" }, { "#2764C2", "#4079C8" }, { "#1E52A4", "#29589B" },
+            // 统一柔和雾蓝主色调 + 克制中性灰 + 暖木夹置顶色（浅色 → 深色映射，保证 WCAG >= 4.5 对比度）。
+            { "#3B6EB5", "#4678BA" }, { "#315FA0", "#5285C7" }, { "#28508A", "#3965A1" },
+            { "#2E5F9E", "#7EAEE6" }, { "#2B5694", "#8AB6EA" }, { "#6B94CA", "#6EA0DB" },
+            { "#EEF4FB", "#233245" }, { "#E2ECF8", "#2B3F58" }, { "#D4E3F5", "#1D2A3B" },
+            { "#C5D6EB", "#364D69" }, { "#98B5DA", "#45658C" }, { "#EFF5FC", "#223042" },
+            { "#D4DBE4", "#3E4550" }, { "#EFF2F6", "#333A45" }, { "#B7C1CE", "#555F6E" }, { "#E2E7EE", "#272C34" },
+            { "#F5F6F8", "#1B1E23" }, { "#E6E9EF", "#323740" }, { "#CFD7E3", "#464E5B" }, { "#FAFBFD", "#2A2F37" },
+            { "#C14B47", "#E07E79" }, { "#B84743", "#9E4440" }, { "#C65652", "#AF4E49" },
+            { "#FDF1F0", "#3F2627" }, { "#F8DFDC", "#4E2F30" },
+            { "#FDFBF7", "#292622" }, { "#EAE1D3", "#423A2E" }, { "#FBF7F0", "#2F2B26" }, { "#DDD0BC", "#544A3B" },
+            { "#C27A2C", "#DDA25C" }, { "#F7EFE2", "#3B3123" }, { "#F1E3CE", "#4A3D2C" },
+            { "#F2F5F9", "#2C313A" }, { "#E2E7EF", "#3C434F" }, { "#5D6B7D", "#9AA6B5" },
+            { "#F4F5F7", "#1B1E23" }, { "#E6E8EE", "#323740" }, { "#EFF1F5", "#2D323B" }, { "#667085", "#9AA6B5" },
+            { "#DCE3EE", "#3B4350" }, { "#F2F6FC", "#222E3E" }, { "#B4C8E4", "#456286" },
+            { "#FAFBFC", "#292E36" }, { "#D0D6E0", "#464E5B" }, { "#F7F8FA", "#1F2329" }, { "#F9FAFC", "#20242A" },
+            { "#F9FAFB", "#1E2228" }, { "#ECEEF2", "#2E333B" }, { "#E9ECEF", "#2D323B" }, { "#EFF1F4", "#272B33" },
+            { "#F2F4F7", "#2B3038" }, { "#F1F3F6", "#2B3038" }, { "#CBD2DC", "#4C5564" }, { "#BAC4D2", "#556070" },
+            { "#7C8594", "#8D96A5" }, { "#9098A6", "#788190" }, { "#1F242D", "#ECEFF4" },
+            // 旧色值兼容映射（确保所有未替换引用与组件在深色下协调）。
+            { "#3574D4", "#4678BA" }, { "#2764C2", "#5285C7" }, { "#1E52A4", "#3965A1" },
             { "#E8EFF8", "#252D36" }, { "#D2DFEF", "#343D48" }, { "#8DA3BF", "#667B94" },
-            { "#CFD7E2", "#424A56" }, { "#2E3A4B", "#DCE2EA" },
-            { "#EAEEF4", "#383F4B" }, { "#AEB9C7", "#5E6878" }, { "#1B2430", "#FFFFFF" },
-            { "#DCE3EC", "#22262D" }, { "#93A1B3", "#4B5463" },
+            { "#CFD7E2", "#3E4550" }, { "#2E3A4B", "#DCE2EA" },
+            { "#EAEEF4", "#333A45" }, { "#AEB9C7", "#555F6E" }, { "#1B2430", "#FFFFFF" },
+            { "#DCE3EC", "#272C34" }, { "#93A1B3", "#4B5463" },
             { "#F7F9FC", "#2B3038" }, { "#EDF1F6", "#323842" },
-            { "#E8F1FD", "#22364D" }, { "#A3C5EE", "#3A5B82" }, { "#1B559E", "#8CC0F8" },
-            { "#D4E6FC", "#2C4666" }, { "#6FA3E0", "#527EB2" }, { "#13427E", "#B0D4FB" },
-            { "#BFD9FA", "#1C2E42" }, { "#4B86CC", "#466E9E" }, { "#0E3363", "#7AB2EE" },
+            { "#E8F1FD", "#233245" }, { "#A3C5EE", "#364D69" }, { "#1B559E", "#8AB6EA" },
+            { "#D4E6FC", "#2B3F58" }, { "#6FA3E0", "#527EB2" }, { "#13427E", "#B0D4FB" },
+            { "#BFD9FA", "#1D2A3B" }, { "#4B86CC", "#466E9E" }, { "#0E3363", "#7AB2EE" },
             { "#CBD5E1", "#475569" },
-            { "#F7FAFE", "#263140" }, { "#E2ECF8", "#34465C" },
+            { "#F7FAFE", "#263140" },
+            // 文字信封面板辅助映射（浅色 → 深色）
+            { "#F6F8FB", "#1B1E23" }, { "#EBEEF3", "#2F353D" },
+            { "#F3F6FA", "#2A2F37" }, { "#E2E8F0", "#383F4B" },
+            { "#E8EEF5", "#323740" }, { "#FCFDFE", "#2A2F37" },
+            { "#C9D8EC", "#4B607A" }, { "#F7FAFF", "#253040" },
+            { "#D4E3F6", "#384C66" }, { "#C5D0DF", "#536070" },
+            { "#1F2937", "#E7EAF0" }, { "#8A96A6", "#818C9B" },
+            { "#EAF2FD", "#233245" }, { "#CFE0F7", "#364D69" },
+            { "#DCEBFC", "#2B3F58" }, { "#C8DFFA", "#1D2A3B" },
+            { "#FBFCFE", "#24282E" },
         };
 
         static bool dark;
@@ -128,46 +156,46 @@ namespace ScreenLine
   <Style x:Key='Action' TargetType='Button'>
     <Setter Property='FontFamily' Value='Microsoft YaHei'/><Setter Property='FontSize' Value='13'/>
     <Setter Property='Foreground' Value='#2E3A4B'/><Setter Property='Background' Value='#FFFFFF'/>
-    <Setter Property='BorderBrush' Value='#CFD7E2'/><Setter Property='BorderThickness' Value='1'/>
+    <Setter Property='BorderBrush' Value='#D4DBE4'/><Setter Property='BorderThickness' Value='1'/>
     <Setter Property='Padding' Value='16,0'/><Setter Property='Height' Value='36'/><Setter Property='MinWidth' Value='96'/>
     <Setter Property='HorizontalContentAlignment' Value='Center'/><Setter Property='VerticalContentAlignment' Value='Center'/><Setter Property='Cursor' Value='Hand'/>
-    <Setter Property='FocusVisualStyle'><Setter.Value><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6E97CB' BorderThickness='1.5' CornerRadius='8' Margin='-1.5'/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
+    <Setter Property='FocusVisualStyle'><Setter.Value><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6B94CA' BorderThickness='1.5' CornerRadius='8' Margin='-1.5'/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
       <Border x:Name='Surface' CornerRadius='7' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}'>
         <ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' RecognizesAccessKey='True'/>
       </Border>
       <ControlTemplate.Triggers>
-        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EAEEF4'/><Setter TargetName='Surface' Property='BorderBrush' Value='#AEB9C7'/><Setter Property='Foreground' Value='#1B2430'/></Trigger>
-        <Trigger Property='IsPressed' Value='True'><Setter TargetName='Surface' Property='Background' Value='#DCE3EC'/><Setter TargetName='Surface' Property='BorderBrush' Value='#93A1B3'/><Setter Property='Foreground' Value='#1B2430'/></Trigger>
-        <Trigger Property='Tag' Value='primary'><Setter Property='Background' Value='#3574D4'/><Setter Property='BorderBrush' Value='#3574D4'/><Setter Property='Foreground' Value='White'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='primary'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#2764C2'/><Setter TargetName='Surface' Property='BorderBrush' Value='#2764C2'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='primary'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#1E52A4'/><Setter TargetName='Surface' Property='BorderBrush' Value='#1E52A4'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
-        <Trigger Property='Tag' Value='danger'><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#CFD7E2'/><Setter Property='Foreground' Value='#B74E4A'/></Trigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#FFF0ED'/><Setter TargetName='Surface' Property='BorderBrush' Value='#B74E4A'/><Setter Property='Foreground' Value='#B74E4A'/></MultiTrigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#F9E2DF'/><Setter TargetName='Surface' Property='BorderBrush' Value='#B74E4A'/><Setter Property='Foreground' Value='#B74E4A'/></MultiTrigger>
-        <Trigger Property='Tag' Value='danger-primary'><Setter Property='Background' Value='#B5433E'/><Setter Property='BorderBrush' Value='#B5433E'/><Setter Property='Foreground' Value='White'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger-primary'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#C4574F'/><Setter TargetName='Surface' Property='BorderBrush' Value='#C4574F'/></MultiTrigger>
-        <Trigger Property='Tag' Value='select'><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#CFD7E2'/><Setter Property='Foreground' Value='#2E3A4B'/></Trigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#EAEEF4'/><Setter TargetName='Surface' Property='BorderBrush' Value='#AEB9C7'/><Setter Property='Foreground' Value='#1B2430'/></MultiTrigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#DCE3EC'/><Setter TargetName='Surface' Property='BorderBrush' Value='#93A1B3'/><Setter Property='Foreground' Value='#1B2430'/></MultiTrigger>
-        <Trigger Property='Tag' Value='select-on'><Setter Property='Background' Value='#3574D4'/><Setter Property='BorderBrush' Value='#3574D4'/><Setter Property='Foreground' Value='White'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select-on'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#2764C2'/><Setter TargetName='Surface' Property='BorderBrush' Value='#2764C2'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select-on'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#1E52A4'/><Setter TargetName='Surface' Property='BorderBrush' Value='#1E52A4'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
+        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EFF2F6'/><Setter TargetName='Surface' Property='BorderBrush' Value='#B7C1CE'/><Setter Property='Foreground' Value='#1B2430'/></Trigger>
+        <Trigger Property='IsPressed' Value='True'><Setter TargetName='Surface' Property='Background' Value='#E2E7EE'/><Setter TargetName='Surface' Property='BorderBrush' Value='#93A1B3'/><Setter Property='Foreground' Value='#1B2430'/></Trigger>
+        <Trigger Property='Tag' Value='primary'><Setter Property='Background' Value='#3B6EB5'/><Setter Property='BorderBrush' Value='#3B6EB5'/><Setter Property='Foreground' Value='White'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='primary'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#315FA0'/><Setter TargetName='Surface' Property='BorderBrush' Value='#315FA0'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='primary'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#28508A'/><Setter TargetName='Surface' Property='BorderBrush' Value='#28508A'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
+        <Trigger Property='Tag' Value='danger'><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#D4DBE4'/><Setter Property='Foreground' Value='#C14B47'/></Trigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#FDF1F0'/><Setter TargetName='Surface' Property='BorderBrush' Value='#C14B47'/><Setter Property='Foreground' Value='#C14B47'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#F8DFDC'/><Setter TargetName='Surface' Property='BorderBrush' Value='#C14B47'/><Setter Property='Foreground' Value='#C14B47'/></MultiTrigger>
+        <Trigger Property='Tag' Value='danger-primary'><Setter Property='Background' Value='#B84743'/><Setter Property='BorderBrush' Value='#B84743'/><Setter Property='Foreground' Value='White'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger-primary'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#C65652'/><Setter TargetName='Surface' Property='BorderBrush' Value='#C65652'/></MultiTrigger>
+        <Trigger Property='Tag' Value='select'><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#D4DBE4'/><Setter Property='Foreground' Value='#2E3A4B'/></Trigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#EFF2F6'/><Setter TargetName='Surface' Property='BorderBrush' Value='#B7C1CE'/><Setter Property='Foreground' Value='#1B2430'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#E2E7EE'/><Setter TargetName='Surface' Property='BorderBrush' Value='#93A1B3'/><Setter Property='Foreground' Value='#1B2430'/></MultiTrigger>
+        <Trigger Property='Tag' Value='select-on'><Setter Property='Background' Value='#3B6EB5'/><Setter Property='BorderBrush' Value='#3B6EB5'/><Setter Property='Foreground' Value='White'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select-on'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#315FA0'/><Setter TargetName='Surface' Property='BorderBrush' Value='#315FA0'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='select-on'/><Condition Property='IsEnabled' Value='True'/><Condition Property='IsPressed' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#28508A'/><Setter TargetName='Surface' Property='BorderBrush' Value='#28508A'/><Setter Property='Foreground' Value='White'/></MultiTrigger>
         <Trigger Property='Tag' Value='quiet'><Setter Property='BorderBrush' Value='Transparent'/><Setter Property='Background' Value='Transparent'/></Trigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='quiet'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#EAEEF4'/><Setter TargetName='Surface' Property='BorderBrush' Value='Transparent'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='quiet'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Background' Value='#EFF2F6'/><Setter TargetName='Surface' Property='BorderBrush' Value='Transparent'/></MultiTrigger>
         <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Surface' Property='Opacity' Value='0.45'/><Setter Property='Cursor' Value='Arrow'/></Trigger>
         <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='primary'/><Condition Property='IsEnabled' Value='False'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Opacity' Value='1'/><Setter TargetName='Surface' Property='Background' Value='#E8EFF8'/><Setter TargetName='Surface' Property='BorderBrush' Value='#D2DFEF'/><Setter Property='Foreground' Value='#8DA3BF'/></MultiTrigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger-primary'/><Condition Property='IsEnabled' Value='False'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Opacity' Value='1'/><Setter TargetName='Surface' Property='Background' Value='#F9E2DF'/><Setter TargetName='Surface' Property='BorderBrush' Value='#ECC5C0'/><Setter Property='Foreground' Value='#B74E4A'/></MultiTrigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsEnabled' Value='False'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Opacity' Value='1'/><Setter TargetName='Surface' Property='Background' Value='#F1F4F8'/><Setter TargetName='Surface' Property='BorderBrush' Value='#DCE2EA'/><Setter Property='Foreground' Value='#8390A1'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger-primary'/><Condition Property='IsEnabled' Value='False'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Opacity' Value='1'/><Setter TargetName='Surface' Property='Background' Value='#F9E2DF'/><Setter TargetName='Surface' Property='BorderBrush' Value='#ECC5C0'/><Setter Property='Foreground' Value='#C14B47'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsEnabled' Value='False'/></MultiTrigger.Conditions><Setter TargetName='Surface' Property='Opacity' Value='1'/><Setter TargetName='Surface' Property='Background' Value='#F5F6F8'/><Setter TargetName='Surface' Property='BorderBrush' Value='#E6E9EF'/><Setter Property='Foreground' Value='#8390A1'/></MultiTrigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='LinkAction' TargetType='Button'>
     <Setter Property='FontFamily' Value='Microsoft YaHei'/><Setter Property='HorizontalContentAlignment' Value='Center'/><Setter Property='VerticalContentAlignment' Value='Center'/>
-    <Setter Property='Foreground' Value='#2463AE'/><Setter Property='Background' Value='Transparent'/><Setter Property='BorderThickness' Value='0'/><Setter Property='Height' Value='36'/><Setter Property='MinWidth' Value='0'/><Setter Property='Padding' Value='10,0'/><Setter Property='FontSize' Value='13'/><Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='Foreground' Value='#2E5F9E'/><Setter Property='Background' Value='Transparent'/><Setter Property='BorderThickness' Value='0'/><Setter Property='Height' Value='36'/><Setter Property='MinWidth' Value='0'/><Setter Property='Padding' Value='10,0'/><Setter Property='FontSize' Value='13'/><Setter Property='Cursor' Value='Hand'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
       <Border x:Name='Surface' Background='{TemplateBinding Background}' CornerRadius='6'><ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
-      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EDF4FF'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='Surface' Property='Background' Value='#D6E4F7'/></Trigger><Trigger Property='Tag' Value='danger'><Setter Property='Foreground' Value='#B74E4A'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.5'/></Trigger></ControlTemplate.Triggers>
+      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EEF4FB'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='Surface' Property='Background' Value='#E2ECF8'/></Trigger><Trigger Property='Tag' Value='danger'><Setter Property='Foreground' Value='#C14B47'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.5'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='Selection' TargetType='CheckBox'>
@@ -177,21 +205,28 @@ namespace ScreenLine
         <Border x:Name='Box' Width='17' Height='17' CornerRadius='4' Background='#FFFFFF' BorderBrush='#B8C2D0' BorderThickness='1' VerticalAlignment='Center'/>
         <Path x:Name='Check' Data='M4,8 L7,11 L13,5' Width='17' Height='17' VerticalAlignment='Center' Stroke='White' StrokeThickness='1.7' Visibility='Collapsed'/>
         <ContentPresenter Grid.Column='1' Margin='{TemplateBinding Padding}' VerticalAlignment='Center'/>
-      </Grid><ControlTemplate.Triggers><Trigger Property='IsChecked' Value='True'><Setter TargetName='Box' Property='Background' Value='#2463AE'/><Setter TargetName='Box' Property='BorderBrush' Value='#2463AE'/><Setter TargetName='Check' Property='Visibility' Value='Visible'/></Trigger><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Box' Property='BorderBrush' Value='#2463AE'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.45'/></Trigger></ControlTemplate.Triggers>
+      </Grid><ControlTemplate.Triggers><Trigger Property='IsChecked' Value='True'><Setter TargetName='Box' Property='Background' Value='#3B6EB5'/><Setter TargetName='Box' Property='BorderBrush' Value='#3B6EB5'/><Setter TargetName='Check' Property='Visibility' Value='Visible'/></Trigger><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Box' Property='BorderBrush' Value='#3B6EB5'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.45'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='NavigationItem' TargetType='ListBoxItem'>
-    <Setter Property='FocusVisualStyle'><Setter.Value><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6E97CB' BorderThickness='1' CornerRadius='5'/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
-    <Setter Property='Foreground' Value='#343D49'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/><Setter Property='VerticalContentAlignment' Value='Center'/><Setter Property='Height' Value='48'/><Setter Property='Margin' Value='0,3'/><Setter Property='Padding' Value='12,0'/>
+    <Setter Property='FocusVisualStyle'><Setter.Value><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6B94CA' BorderThickness='1' CornerRadius='8'/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
+    <Setter Property='Foreground' Value='#343D49'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/><Setter Property='VerticalContentAlignment' Value='Center'/><Setter Property='Height' Value='48'/><Setter Property='Margin' Value='0,3'/><Setter Property='Padding' Value='12,0'/><Setter Property='Cursor' Value='Hand'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ListBoxItem'>
-      <Border x:Name='Surface' Background='Transparent' CornerRadius='5'>
-        <Grid><ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='Stretch' VerticalAlignment='Center'/></Grid>
-      </Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#E8EDF3'/></Trigger><Trigger Property='IsSelected' Value='True'><Setter TargetName='Surface' Property='Background' Value='#E7EEF8'/><Setter Property='FontWeight' Value='SemiBold'/><Setter Property='Foreground' Value='#2463AE'/></Trigger></ControlTemplate.Triggers>
+      <Border x:Name='Surface' Background='Transparent' CornerRadius='8'>
+        <Grid>
+          <Border x:Name='Indicator' Width='3' Height='18' CornerRadius='1.5' Background='#3B6EB5' HorizontalAlignment='Left' VerticalAlignment='Center' Margin='2,0,0,0' Visibility='Collapsed'/>
+          <ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='Stretch' VerticalAlignment='Center'/>
+        </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EFF2F6'/></Trigger>
+        <Trigger Property='IsSelected' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EEF4FB'/><Setter TargetName='Indicator' Property='Visibility' Value='Visible'/><Setter Property='FontWeight' Value='SemiBold'/><Setter Property='Foreground' Value='#2B5694'/></Trigger>
+      </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='Switch' TargetType='CheckBox'>
     <Setter Property='Width' Value='44'/><Setter Property='Height' Value='28'/><Setter Property='Cursor' Value='Hand'/>
-    <Setter Property='FocusVisualStyle'><Setter.Value><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6E97CB' BorderThickness='1' CornerRadius='5' Margin='-1'/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
+    <Setter Property='FocusVisualStyle'><Setter.Value><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6B94CA' BorderThickness='1' CornerRadius='5' Margin='-1'/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
       <Border x:Name='Focus' Background='Transparent' CornerRadius='14' BorderBrush='Transparent' BorderThickness='2'>
         <Border x:Name='Track' Width='36' Height='20' Background='#B8C2D0' CornerRadius='10'>
@@ -199,57 +234,63 @@ namespace ScreenLine
         </Border>
       </Border>
       <ControlTemplate.Triggers>
-        <Trigger Property='IsChecked' Value='True'><Setter TargetName='Track' Property='Background' Value='#2463AE'/>
+        <Trigger Property='IsChecked' Value='True'><Setter TargetName='Track' Property='Background' Value='#3B6EB5'/>
         </Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.45'/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='Field' TargetType='TextBox'><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
-    <Setter Property='FontFamily' Value='Segoe UI, Microsoft YaHei'/><Setter Property='FontSize' Value='13'/><Setter Property='Foreground' Value='#283343'/><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#DCE2EA'/><Setter Property='BorderThickness' Value='1'/><Setter Property='Padding' Value='10,8'/>
+    <Setter Property='FontFamily' Value='Segoe UI, Microsoft YaHei'/><Setter Property='FontSize' Value='13'/><Setter Property='Foreground' Value='#283343'/><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#E6E8EE'/><Setter Property='BorderThickness' Value='1'/><Setter Property='Padding' Value='10,8'/>
     <Setter Property='SelectionBrush' Value='#CBD5E1'/><Setter Property='SelectionOpacity' Value='0.42'/><Setter Property='CaretBrush' Value='#283343'/>
-    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'><Border x:Name='Edge' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='7'><ScrollViewer x:Name='PART_ContentHost'/></Border><ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Edge' Property='BorderBrush' Value='#6E97CB'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.5'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'>
+      <Border x:Name='Edge' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='9'><ScrollViewer x:Name='PART_ContentHost'/></Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Edge' Property='BorderBrush' Value='#CBD2DC'/></Trigger>
+        <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.5'/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='Choice' TargetType='ComboBox'>
     <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
-    <Setter Property='Foreground' Value='#283343'/><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#CFD7E2'/><Setter Property='FontFamily' Value='Segoe UI, Microsoft YaHei'/><Setter Property='FontSize' Value='13'/><Setter Property='Padding' Value='12,0'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/><Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='Foreground' Value='#283343'/><Setter Property='Background' Value='#FFFFFF'/><Setter Property='BorderBrush' Value='#D4DBE4'/><Setter Property='FontFamily' Value='Segoe UI, Microsoft YaHei'/><Setter Property='FontSize' Value='13'/><Setter Property='Padding' Value='12,0'/><Setter Property='HorizontalContentAlignment' Value='Stretch'/><Setter Property='Cursor' Value='Hand'/>
     <Setter Property='ItemContainerStyle'><Setter.Value><Style TargetType='ComboBoxItem'>
-      <Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Foreground' Value='#283343'/><Setter Property='Cursor' Value='Hand'/><Setter Property='Padding' Value='10,8'/><Setter Property='Margin' Value='0,1'/>
+      <Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Foreground' Value='#1F242D'/><Setter Property='Cursor' Value='Hand'/><Setter Property='Padding' Value='10,8'/><Setter Property='Margin' Value='0,1'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ComboBoxItem'>
-        <Border x:Name='Row' Background='Transparent' CornerRadius='6' Padding='{TemplateBinding Padding}'>
+        <Border x:Name='Row' Background='Transparent' CornerRadius='7' Padding='{TemplateBinding Padding}'>
           <Grid><Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
             <ContentPresenter VerticalAlignment='Center' HorizontalAlignment='Left'/>
-            <Path x:Name='Check' Grid.Column='1' Data='M2,6.5 L5,9.5 L11,3' Stroke='#1B559E' StrokeThickness='1.7' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Width='13' Height='13' Stretch='Uniform' Margin='10,0,0,0' VerticalAlignment='Center' Visibility='Collapsed'/>
+            <Path x:Name='Check' Grid.Column='1' Data='M2,6.5 L5,9.5 L11,3' Stroke='#3B6EB5' StrokeThickness='1.75' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Width='13' Height='13' Stretch='Uniform' Margin='10,0,0,0' VerticalAlignment='Center' Visibility='Collapsed'/>
           </Grid>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#EDF1F6'/></Trigger>
-          <Trigger Property='IsSelected' Value='True'><Setter TargetName='Row' Property='Background' Value='#E8F1FD'/><Setter Property='Foreground' Value='#1B559E'/><Setter Property='FontWeight' Value='SemiBold'/><Setter TargetName='Check' Property='Visibility' Value='Visible'/></Trigger>
-          <MultiTrigger><MultiTrigger.Conditions><Condition Property='IsSelected' Value='True'/><Condition Property='IsHighlighted' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Row' Property='Background' Value='#D4E6FC'/></MultiTrigger>
+          <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#F2F4F7'/></Trigger>
+          <Trigger Property='IsSelected' Value='True'><Setter TargetName='Row' Property='Background' Value='#F2F4F7'/><Setter Property='FontWeight' Value='SemiBold'/><Setter TargetName='Check' Property='Visibility' Value='Visible'/></Trigger>
+          <MultiTrigger><MultiTrigger.Conditions><Condition Property='IsSelected' Value='True'/><Condition Property='IsHighlighted' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Row' Property='Background' Value='#E9ECEF'/></MultiTrigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style></Setter.Value></Setter>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ComboBox'>
       <Grid><Border x:Name='Edge' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' CornerRadius='8'/>
-        <ContentPresenter Margin='12,0,32,0' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center' Content='{TemplateBinding SelectionBoxItem}' ContentTemplate='{TemplateBinding SelectionBoxItemTemplate}' IsHitTestVisible='False'/>
-        <ToggleButton IsChecked='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}' Focusable='False' Background='Transparent' Cursor='Hand'><ToggleButton.Template><ControlTemplate TargetType='ToggleButton'><Border Background='Transparent'><Path Data='M1,1 L5,5 L9,1' Width='10' Height='6' Stretch='Uniform' Stroke='#65717F' StrokeThickness='1.6' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,12,0'/></Border></ControlTemplate></ToggleButton.Template></ToggleButton>
+        <ContentPresenter Margin='12,0,30,0' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center' Content='{TemplateBinding SelectionBoxItem}' ContentTemplate='{TemplateBinding SelectionBoxItemTemplate}' IsHitTestVisible='False'/>
+        <ToggleButton IsChecked='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}' Focusable='False' Background='Transparent' Cursor='Hand'><ToggleButton.Template><ControlTemplate TargetType='ToggleButton'><Border Background='Transparent'><Path Data='M1,1 L5,5 L9,1' Width='9' Height='5.5' Stretch='Uniform' Stroke='#7C8594' StrokeThickness='1.5' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,11,0'/></Border></ControlTemplate></ToggleButton.Template></ToggleButton>
         <Popup x:Name='PART_Popup' IsOpen='{TemplateBinding IsDropDownOpen}' Placement='Bottom' AllowsTransparency='True' Focusable='False' PopupAnimation='Fade'>
-          <Border Background='#FFFFFF' BorderBrush='#CFD7E2' BorderThickness='1' CornerRadius='10' MinWidth='{TemplateBinding ActualWidth}' Padding='5' Margin='8,6,8,12'>
-            <Border.Effect><DropShadowEffect Color='#26394C' BlurRadius='16' ShadowDepth='4' Opacity='0.14'/></Border.Effect>
+          <Border Background='#FFFFFF' BorderBrush='#ECEEF2' BorderThickness='1' CornerRadius='10' MinWidth='{TemplateBinding ActualWidth}' Padding='5' Margin='8,6,8,12'>
+            <Border.Effect><DropShadowEffect Color='#26394C' BlurRadius='18' ShadowDepth='4' Opacity='0.12'/></Border.Effect>
             <ScrollViewer MaxHeight='260' CanContentScroll='True'><ItemsPresenter KeyboardNavigation.DirectionalNavigation='Contained'/></ScrollViewer>
           </Border>
         </Popup>
       </Grid>
       <ControlTemplate.Triggers>
-        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Edge' Property='Background' Value='#F7F9FC'/><Setter TargetName='Edge' Property='BorderBrush' Value='#AEB9C7'/></Trigger>
-        <Trigger Property='IsDropDownOpen' Value='True'><Setter TargetName='Edge' Property='BorderBrush' Value='#3574D4'/></Trigger>
-        <Trigger Property='IsKeyboardFocusWithin' Value='True'><Setter TargetName='Edge' Property='BorderBrush' Value='#3574D4'/></Trigger>
+        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Edge' Property='Background' Value='#FAFBFC'/><Setter TargetName='Edge' Property='BorderBrush' Value='#D0D6E0'/></Trigger>
+        <Trigger Property='IsDropDownOpen' Value='True'><Setter TargetName='Edge' Property='BorderBrush' Value='#BAC4D2'/></Trigger>
+        <Trigger Property='IsKeyboardFocusWithin' Value='True'><Setter TargetName='Edge' Property='BorderBrush' Value='#BAC4D2'/></Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.5'/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='Scroll' TargetType='ScrollBar'>
-    <Setter Property='Width' Value='8'/><Setter Property='Background' Value='Transparent'/>
+    <Setter Property='MinWidth' Value='0'/><Setter Property='Width' Value='8'/><Setter Property='Background' Value='Transparent'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
       <Grid Background='{TemplateBinding Background}'><Track x:Name='PART_Track' Orientation='{TemplateBinding Orientation}' IsDirectionReversed='True'>
         <Track.DecreaseRepeatButton><RepeatButton x:Name='PageBefore' Command='ScrollBar.PageUpCommand' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Border Background='Transparent'/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
@@ -261,11 +302,11 @@ namespace ScreenLine
     <Style.Triggers><Trigger Property='Orientation' Value='Horizontal'><Setter Property='Width' Value='Auto'/><Setter Property='Height' Value='8'/></Trigger></Style.Triggers>
   </Style>
   <Style x:Key='Hint' TargetType='ToolTip'>
-    <Setter Property='FontFamily' Value='Segoe UI, Microsoft YaHei'/><Setter Property='FontSize' Value='12'/><Setter Property='Foreground' Value='#536172'/>
-    <Setter Property='MaxWidth' Value='320'/><Setter Property='HasDropShadow' Value='False'/>
+    <Setter Property='FontFamily' Value='Segoe UI, Microsoft YaHei'/><Setter Property='FontSize' Value='11.5'/><Setter Property='Foreground' Value='#536172'/>
+    <Setter Property='MaxWidth' Value='300'/><Setter Property='HasDropShadow' Value='False'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ToolTip'>
-      <Border Background='#FFFFFF' BorderBrush='#E0E4EA' BorderThickness='1' CornerRadius='7' Padding='10,7' Margin='8'>
-        <Border.Effect><DropShadowEffect BlurRadius='12' ShadowDepth='2' Opacity='0.12'/></Border.Effect>
+      <Border Background='#FFFFFF' BorderBrush='#E6E9EF' BorderThickness='1' CornerRadius='6' Padding='8,4' Margin='6'>
+        <Border.Effect><DropShadowEffect BlurRadius='10' ShadowDepth='2' Opacity='0.10'/></Border.Effect>
         <TextBlock Text='{TemplateBinding Content}' TextWrapping='Wrap'/>
       </Border>
     </ControlTemplate></Setter.Value></Setter>
@@ -296,7 +337,7 @@ namespace ScreenLine
         public static Style ChoiceStyle { get { return (Style)styles["Choice"]; } }
         // Windows 常用界面字体：西文 Segoe UI，中文明确回退到微软雅黑。
         public static readonly FontFamily UiFont = new FontFamily("Segoe UI, Microsoft YaHei");
-        // 透明窗口拿不到 ClearType，但把排版模式切成 Display 能让小字号按整像素落笔，中文明显更实。
+        // 按整像素排版配合 ClearType，让常规窗口中文笔画清晰饱满。
         public static void Polish(Window window)
         {
             TextOptions.SetTextFormattingMode(window, TextFormattingMode.Display);
@@ -420,6 +461,27 @@ namespace ScreenLine
                 if (source != null && source.CompositionTarget != null)
                     source.CompositionTarget.RenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
             };
+        }
+
+        static System.Windows.Media.Imaging.BitmapSource appIcon;
+        public static System.Windows.Media.Imaging.BitmapSource AppIcon()
+        {
+            if (appIcon != null) return appIcon;
+            try
+            {
+                using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("PickSnap.Icon"))
+                {
+                    if (stream == null) return null;
+                    var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(stream, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                    System.Windows.Media.Imaging.BitmapFrame best = null;
+                    foreach (var f in decoder.Frames)
+                        if (f.PixelWidth >= 32 && (best == null || f.PixelWidth < best.PixelWidth)) best = f;
+                    if (best == null && decoder.Frames.Count > 0) best = decoder.Frames[decoder.Frames.Count - 1];
+                    if (best != null) { best.Freeze(); appIcon = best; }
+                }
+            }
+            catch { }
+            return appIcon;
         }
 
         public static UIElement CloseIcon()

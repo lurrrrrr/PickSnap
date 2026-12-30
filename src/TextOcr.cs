@@ -272,7 +272,7 @@ namespace ScreenLine
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var header = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            var header = new Grid { Margin = new Thickness(22, 18, 18, 12) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var titleStack = new StackPanel();
@@ -281,13 +281,13 @@ namespace ScreenLine
                 Text = "识别文字",
                 FontSize = 18,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = LightTheme.Brush("#283343")
+                Foreground = LightTheme.Brush("#1F2937")
             });
             titleStack.Children.Add(new TextBlock
             {
                 Text = System.IO.Path.GetFileName(imagePath),
                 FontSize = 11.5,
-                Foreground = LightTheme.Brush("#65717F"),
+                Foreground = LightTheme.Brush("#667085"),
                 Margin = new Thickness(0, 3, 12, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = System.IO.Path.GetFileName(imagePath)
@@ -304,25 +304,28 @@ namespace ScreenLine
             header.Children.Add(close);
             root.Children.Add(header);
 
-            var bodyHost = new Grid();
+            var bodyHost = new Grid { Margin = new Thickness(22, 0, 22, 16) };
             ResultBox = new TextBox
             {
                 AcceptsReturn = true,
                 TextWrapping = TextWrapping.Wrap,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(12, 10, 12, 10),
+                Padding = new Thickness(16, 13, 16, 13),
                 FontSize = 13.5,
-                Background = LightTheme.Brush("#F5F7FA"),
-                Foreground = LightTheme.Brush("#283343"),
-                BorderBrush = LightTheme.Brush("#DCE2EA"),
+                Background = LightTheme.Brush("#F9FAFB"),
+                Foreground = LightTheme.Brush("#1F242D"),
+                BorderBrush = LightTheme.Brush("#ECEEF2"),
                 Style = LightTheme.FieldStyle,
                 UndoLimit = 64,
                 UseLayoutRounding = false,
                 SnapsToDevicePixels = false,
                 Visibility = Visibility.Collapsed
             };
+            ResultBox.GotKeyboardFocus += delegate { ResultBox.Background = LightTheme.Brush("#FFFFFF"); };
+            ResultBox.LostKeyboardFocus += delegate { ResultBox.Background = LightTheme.Brush("#F9FAFB"); };
             ResultBox.SpellCheck.IsEnabled = false;
             TextOptions.SetTextFormattingMode(ResultBox, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(ResultBox, TextRenderingMode.Grayscale);
             AutomationProperties.SetName(ResultBox, "识别出的文字内容");
             ResultBox.TextChanged += delegate { summaryTimer.Stop(); summaryTimer.Start(); };
             summaryTimer.Tick += delegate { summaryTimer.Stop(); if (!closed) UpdateSummary(); };
@@ -339,8 +342,8 @@ namespace ScreenLine
             };
             emptyCard = new Border
             {
-                Background = LightTheme.Brush("#F5F7FA"),
-                BorderBrush = LightTheme.Brush("#DCE2EA"),
+                Background = LightTheme.Brush("#F7F8FA"),
+                BorderBrush = LightTheme.Brush("#E6E8EE"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Child = emptyHint
@@ -350,14 +353,14 @@ namespace ScreenLine
             Grid.SetRow(bodyHost, 1);
             root.Children.Add(bodyHost);
 
-            var footer = new Grid { Margin = new Thickness(0, 14, 0, 0) };
+            var footer = new Grid();
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             statusText = new TextBlock
             {
                 Text = "使用系统内置离线识别",
                 FontSize = 12,
-                Foreground = LightTheme.Brush("#65717F"),
+                Foreground = LightTheme.Brush("#667085"),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(0, 0, 10, 0)
@@ -378,8 +381,17 @@ namespace ScreenLine
             actions.Children.Add(copyButton);
             Grid.SetColumn(actions, 1);
             footer.Children.Add(actions);
-            Grid.SetRow(footer, 2);
-            root.Children.Add(footer);
+            var footerBar = new Border
+            {
+                Background = LightTheme.Brush("#F9FAFC"),
+                BorderBrush = LightTheme.Brush("#E6E8EE"),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                CornerRadius = new CornerRadius(0, 0, 11, 11),
+                Padding = new Thickness(22, 12, 22, 12),
+                Child = footer
+            };
+            Grid.SetRow(footerBar, 2);
+            root.Children.Add(footerBar);
 
             // 将阴影放在独立背景层，避免在 TextBox 连续输入/删除时反复触发整窗 DropShadowEffect 重绘导致闪顿。
             var cardHost = new Grid { Margin = new Thickness(16) };
@@ -393,10 +405,10 @@ namespace ScreenLine
             var cardBody = new Border
             {
                 Background = LightTheme.Brush("#FFFFFF"),
-                BorderBrush = LightTheme.Brush("#E0E4EA"),
+                BorderBrush = LightTheme.Brush("#E6E8EE"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(22),
+                Padding = new Thickness(0),
                 Child = root
             };
             cardHost.Children.Add(shadowLayer);

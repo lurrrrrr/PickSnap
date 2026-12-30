@@ -191,7 +191,7 @@ namespace ScreenLine
             for (int i = 0; i < colors.Length; i++)
             {
                 Color current = colors[i];
-                var ring = new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(9), BorderBrush = LightTheme.Brush("#2463AE"), BorderThickness = new Thickness(i == 0 ? 1.5 : 0),
+                var ring = new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(9), BorderBrush = LightTheme.Brush("#3B6EB5"), BorderThickness = new Thickness(i == 0 ? 1.5 : 0),
                     Child = new Ellipse { Width = 11, Height = 11, Fill = new SolidColorBrush(current), Stroke = LightTheme.Brush("#C8CFD8"), StrokeThickness = 0.6 } };
                 swatches.Add(ring);
                 var swatch = LightTheme.Button("", delegate { color = current; text.Foreground = new SolidColorBrush(color); text.Background = current == Colors.White ? new SolidColorBrush(Color.FromArgb(180, 24, 28, 36)) : Brushes.White; foreach (var item in swatches) item.BorderThickness = new Thickness(item == ring ? 1.5 : 0); }, "quiet");

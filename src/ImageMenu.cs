@@ -18,16 +18,16 @@ namespace ScreenLine
     {
         static readonly Style actionStyle = (Style)XamlReader.Parse(LightTheme.Sheet(@"
 <Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
-  <Setter Property='Background' Value='Transparent'/><Setter Property='Height' Value='27'/><Setter Property='Padding' Value='10,0'/>
+  <Setter Property='Background' Value='Transparent'/><Setter Property='Height' Value='28'/><Setter Property='Padding' Value='10,0'/>
   <Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
   <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
     <Border x:Name='Surface' Background='{TemplateBinding Background}' CornerRadius='7' BorderBrush='Transparent' BorderThickness='1'>
       <ContentPresenter Margin='{TemplateBinding Padding}' VerticalAlignment='Center'/>
     </Border>
     <ControlTemplate.Triggers>
-      <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Surface' Property='Background' Value='#DFE6EE'/></Trigger>
-      <Trigger Property='Tag' Value='hover'><Setter TargetName='Surface' Property='Background' Value='#DFE6EE'/></Trigger>
-      <Trigger Property='Tag' Value='danger-hover'><Setter TargetName='Surface' Property='Background' Value='#FFF0ED'/></Trigger>
+      <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EFF2F6'/></Trigger>
+      <Trigger Property='Tag' Value='hover'><Setter TargetName='Surface' Property='Background' Value='#EFF2F6'/></Trigger>
+      <Trigger Property='Tag' Value='danger-hover'><Setter TargetName='Surface' Property='Background' Value='#FDF1F0'/></Trigger>
     </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
 </Style>"));
@@ -39,22 +39,22 @@ namespace ScreenLine
         // 四行共用同一套模板：同一图标画法（Path 16×16）、同一内边距、同一悬停底色；
         // 批量行只是多了箭头列和 Popup。
         static readonly string stackIcon = "M12,3 L21,8 L12,13 L3,8 Z M3,12 L12,17 L21,12 M3,16 L12,21 L21,16";
-        static readonly Style rowStyle = RowStyle("#283343", "#DFE6EE", LightMenu.IconGeometry("clear").ToString(), false, null);
-        static readonly Style trashRowStyle = RowStyle("#BB514E", "#FFF0ED", LightMenu.IconGeometry("trash").ToString(), false, null);
-        static readonly Style bulkStyle = RowStyle("#283343", "#DFE6EE", stackIcon, true, "#65717F");
-        static readonly Style trashBulkStyle = RowStyle("#BB514E", "#FFF0ED", stackIcon, true, "#BB514E");
-        static readonly Style bulkActionStyle = BulkRowStyle("#283343", "#DFE6EE");
-        static readonly Style trashBulkActionStyle = BulkRowStyle("#BB514E", "#FFF0ED");
+        static readonly Style rowStyle = RowStyle("#283343", "#5D6B7D", "#EFF2F6", LightMenu.IconGeometry("clear").ToString(), false, null);
+        static readonly Style trashRowStyle = RowStyle("#C14B47", "#C14B47", "#FDF1F0", LightMenu.IconGeometry("trash").ToString(), false, null);
+        static readonly Style bulkStyle = RowStyle("#283343", "#5D6B7D", "#EFF2F6", stackIcon, true, "#65717F");
+        static readonly Style trashBulkStyle = RowStyle("#C14B47", "#C14B47", "#FDF1F0", stackIcon, true, "#C14B47");
+        static readonly Style bulkActionStyle = BulkRowStyle("#283343", "#EFF2F6");
+        static readonly Style trashBulkActionStyle = BulkRowStyle("#C14B47", "#FDF1F0");
 
         // 宿主行模板：图标 16×16 + 文字 +（批量行才有的）箭头列；悬停/键盘选中同一种底色。
-        static Style RowStyle(string text, string hover, string iconData, bool submenu, string arrow)
+        static Style RowStyle(string text, string iconStroke, string hover, string iconData, bool submenu, string arrow)
         {
             string chevron = submenu
                 ? "<Path Grid.Column='2' Data='M9,4 L16,12 L9,20' Stroke='" + arrow + "' StrokeThickness='1.65' StrokeStartLineCap='Round' StrokeEndLineCap='Round' Width='12' Height='12' Stretch='Uniform'/>"
                 : "";
             string popup = submenu
                 ? "<Popup x:Name='PART_Popup' Placement='Right' AllowsTransparency='True' Focusable='False' IsOpen='{TemplateBinding IsSubmenuOpen}'>" +
-                  "<Border Width='148' Padding='4' Background='#FFFFFF' BorderBrush='#E0E4EA' BorderThickness='1' CornerRadius='9'>" +
+                  "<Border Width='148' Padding='4' Background='#FFFFFF' BorderBrush='#E6E9EF' BorderThickness='1' CornerRadius='9'>" +
                   "<StackPanel IsItemsHost='True' KeyboardNavigation.DirectionalNavigation='Cycle'/></Border></Popup>"
                 : "";
             string xaml = @"
@@ -62,9 +62,9 @@ namespace ScreenLine
   <Setter Property='Foreground' Value='__TEXT__'/><Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
   <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'>
     <Grid>
-      <Border x:Name='Row' Height='27' Padding='10,0' CornerRadius='7' Background='Transparent'>
+      <Border x:Name='Row' Height='28' Padding='10,0' CornerRadius='7' Background='Transparent'>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width='16'/><ColumnDefinition Width='*'/><ColumnDefinition Width='12'/></Grid.ColumnDefinitions>
-          <Path Data='__ICON__' Stroke='__TEXT__' StrokeThickness='1.65' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Width='16' Height='16' Stretch='Uniform'/>
+          <Path Data='__ICON__' Stroke='__ICON_STROKE__' StrokeThickness='1.65' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Width='16' Height='16' Stretch='Uniform'/>
           <ContentPresenter Grid.Column='1' ContentSource='Header' Margin='10,0,0,0' VerticalAlignment='Center'/>
           __CHEVRON__
         </Grid>
@@ -78,7 +78,7 @@ namespace ScreenLine
   </ControlTemplate></Setter.Value></Setter>
 </Style>";
             xaml = xaml.Replace("__CHEVRON__", chevron).Replace("__POPUP__", popup)
-                .Replace("__ICON__", iconData).Replace("__TEXT__", text).Replace("__HOVER__", hover);
+                .Replace("__ICON__", iconData).Replace("__ICON_STROKE__", iconStroke).Replace("__TEXT__", text).Replace("__HOVER__", hover);
             return (Style)XamlReader.Parse(LightTheme.Sheet(xaml));
         }
 
@@ -88,7 +88,7 @@ namespace ScreenLine
 <Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='MenuItem'>
   <Setter Property='Foreground' Value='__TEXT__'/><Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
   <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'>
-    <Border x:Name='Row' Height='27' Padding='12,0' CornerRadius='7' Background='Transparent'>
+    <Border x:Name='Row' Height='28' Padding='12,0' CornerRadius='7' Background='Transparent'>
       <ContentPresenter ContentSource='Header' VerticalAlignment='Center'/>
     </Border>
     <ControlTemplate.Triggers>
@@ -114,7 +114,7 @@ namespace ScreenLine
 
         internal ImageMenu(Action<ShotAction> execute, bool managed)
         {
-            Width = 190; FontFamily = new FontFamily("Microsoft YaHei"); FontSize = 11;
+            Width = 190; FontFamily = LightTheme.UiFont; FontSize = 11.5;
             Foreground = LightTheme.Brush("#283343"); HasDropShadow = false; SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
             LightTheme.SoftwareRenderMenu(this);
@@ -130,7 +130,7 @@ namespace ScreenLine
             panel.Children.Add(Action("识别文字", "ocr", ShotAction.Ocr, execute));
             panel.Children.Add(Action("保存副本", "save", ShotAction.Save, execute));
             panel.Children.Add(Action("打开位置", "folder", ShotAction.Locate, execute));
-            panel.Children.Add(new Border { Height = 1, Background = LightTheme.Brush("#E8EBEF"), Margin = new Thickness(6, 4, 6, 4) });
+            panel.Children.Add(new Border { Height = 1, Background = LightTheme.Brush("#E6E9EF"), Margin = new Thickness(8, 5, 8, 5) });
             // 顺序跟随动线分组：放进篮子的两个动作挨在一起，回收站的两个动作挨在一起；
             // 子项只写范围（左侧全部/右侧全部/仅保留这一张/全部），动词由父行表达，命名就统一了。
             removeRow = PlainRow("放进篮子", ShotAction.Remove, rowStyle, execute);
@@ -301,10 +301,10 @@ namespace ScreenLine
             // 选中，菜单里凭空多出一行蓝色高亮的空行。
             var groupLine = new FrameworkElementFactory(typeof(Border));
             groupLine.SetValue(Border.HeightProperty, 1.0);
-            groupLine.SetValue(Border.BackgroundProperty, LightTheme.Brush("#E8EBEF"));
+            groupLine.SetValue(Border.BackgroundProperty, LightTheme.Brush("#E6E9EF"));
             host.Items.Add(new Separator
             {
-                Margin = new Thickness(6, 4, 6, 4),
+                Margin = new Thickness(8, 5, 8, 5),
                 Focusable = false,
                 Template = new ControlTemplate(typeof(Separator)) { VisualTree = groupLine }
             });
@@ -359,10 +359,11 @@ namespace ScreenLine
         Button Action(string title, string icon, ShotAction action, Action<ShotAction> execute)
         {
             var color = LightTheme.Brush("#283343");
+            var iconColor = LightTheme.Brush("#5D6B7D");
             var label = new StackPanel { Orientation = Orientation.Horizontal };
             // 图标用与宿主行完全相同的画法（Path 16×16 Stretch=Uniform），保证所有行的
             // 图标大小、粗细、位置像素级一致；Viewbox 会把描边也算进缩放，图标明显偏小。
-            label.Children.Add(new Path { Data = LightMenu.IconGeometry(icon), Stroke = color, StrokeThickness = 1.65, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 16, Height = 16, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center });
+            label.Children.Add(new Path { Data = LightMenu.IconGeometry(icon), Stroke = iconColor, StrokeThickness = 1.65, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 16, Height = 16, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center });
             label.Children.Add(new TextBlock { Text = title, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             var button = new Button {
                 Content = label, Style = actionStyle, Foreground = color,

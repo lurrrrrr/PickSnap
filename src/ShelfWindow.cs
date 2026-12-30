@@ -1689,12 +1689,12 @@ namespace ScreenLine
             copied.Width = 84;
             copied.Padding = new Thickness(10, 4, 10, 4);
             copied.Background = LightTheme.Brush("#FFFFFF");
-            copied.BorderBrush = LightTheme.Brush("#DCE1E9");
+            copied.BorderBrush = LightTheme.Brush("#E6E9EF");
             copied.BorderThickness = new Thickness(1);
             copied.CornerRadius = new CornerRadius(12);
-            copied.Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.18 };
+            copied.Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.16 };
             copied.Child = new TextBlock { Text = "✓ 已复制", FontSize = 12, FontWeight = FontWeights.SemiBold,
-                Foreground = LightTheme.Brush("#20408E"), TextAlignment = TextAlignment.Center };
+                Foreground = LightTheme.Brush("#2B5694"), TextAlignment = TextAlignment.Center };
             copied.Opacity = 0;
             copied.IsHitTestVisible = false;
             Children.Add(copied);
@@ -1868,6 +1868,8 @@ namespace ScreenLine
             entryTime = MotionTiming.CardFade;
             Opacity = 1;
             swing.Target = 0; swing.Kick(MotionTiming.CardSwing);
+            clipMotion.Velocity += 4.5;
+            clip.Pinch();
         }
 
         // 飞行落点在起飞瞬间算一次并固定。若弹簧还在把卡片往目标位置推，

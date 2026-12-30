@@ -124,7 +124,7 @@ namespace ScreenLine
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
             AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; Topmost = true;
-            FontFamily = new FontFamily("Segoe UI, Microsoft YaHei");
+            FontFamily = LightTheme.UiFont;
             UseLayoutRounding = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
             AutomationProperties.SetAutomationId(this, "PictureBasket");
@@ -143,6 +143,7 @@ namespace ScreenLine
             body.RowDefinitions.Add(new RowDefinition());
             body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(68) });
             var card = LightTheme.Card(body); card.Padding = new Thickness(0); Content = card;
+            body.SizeChanged += delegate { body.Clip = new RectangleGeometry(new Rect(0, 0, body.ActualWidth, body.ActualHeight), 13, 13); };
 
             // 面板本身也是拖放目标：绳子上的图片不必瞄准右端的小图标，
             // 直接拖进打开着的篮子窗口就能收下（与拖到篮子图标等效，松手只取第一张）。
@@ -153,7 +154,7 @@ namespace ScreenLine
                 bool match = paths != null && paths.Any(path => gallery.Contains(path));
                 e.Effects = match ? DragDropEffects.Copy : DragDropEffects.None;
                 e.Handled = true;
-                card.BorderBrush = LightTheme.Brush(match ? "#2463AE" : "#E0E4EA");
+                card.BorderBrush = LightTheme.Brush(match ? "#3B6EB5" : "#E0E4EA");
             };
             DragLeave += delegate { card.BorderBrush = LightTheme.Brush("#E0E4EA"); };
             Drop += delegate(object sender, DragEventArgs e)
@@ -211,7 +212,7 @@ namespace ScreenLine
             var close = LightTheme.Button("", Close, "quiet"); close.Content = LightTheme.CloseIcon();
             close.Width = close.Height = 28; close.MinWidth = 0; close.Padding = new Thickness(0); close.Margin = new Thickness(20, 0, 0, 0);
             AutomationProperties.SetName(close, "关闭图片篮子"); tools.Children.Add(close); Grid.SetColumn(tools, 1); heading.Children.Add(tools);
-            body.Children.Add(new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(0, 0, 0, 1), Child = heading });
+            body.Children.Add(new Border { BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(0, 0, 0, 1), Child = heading });
 
             var tabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             PendingTab = LightTheme.Button("待挂", delegate { pendingOnly = true; Refresh(); });
@@ -223,13 +224,13 @@ namespace ScreenLine
             summary.HorizontalAlignment = HorizontalAlignment.Right;
             summary.ToolTip = "绳上：已挂数量 / 容量；贴图：桌面上的图片；待挂：尚未挂上的图片";
             Grid.SetColumn(summary, 1); tabRow.Children.Add(summary);
-            var tabBar = new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(0, 0, 0, 1), Child = tabRow };
+            var tabBar = new Border { BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(0, 0, 0, 1), Child = tabRow };
             Grid.SetRow(tabBar, 1); body.Children.Add(tabBar);
 
             var content = browserContent; content.ClipToBounds = true;
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-            var left = new Grid { Margin = new Thickness(16, 10, 12, 12), ClipToBounds = true };
+            var left = new Grid { Margin = new Thickness(14, 12, 10, 10), ClipToBounds = true };
             scroll.Content = thumbnails; left.Children.Add(scroll); left.Children.Add(empty);
             // Ctrl+左键：按下未拖动 = 普通点击（按钮自己弹 Click，Ctrl+点击切换选中不受影响）；
             // 拖动超过 3px 才算框选——捕获鼠标、拉虚线矩形，框到的图批量加入选中（保留已有选中，可多次框选）。
@@ -237,7 +238,7 @@ namespace ScreenLine
             var bandLayer = new Canvas { IsHitTestVisible = false };
             var band = new System.Windows.Shapes.Rectangle
             {
-                Stroke = LightTheme.Brush("#2463AE"), StrokeThickness = 1.2,
+                Stroke = LightTheme.Brush("#3B6EB5"), StrokeThickness = 1.2,
                 StrokeDashArray = new DoubleCollection { 4, 2.5 }, StrokeDashCap = PenLineCap.Round,
                 Fill = LightTheme.Brush("#122463AE"), RadiusX = 3, RadiusY = 3, Visibility = Visibility.Collapsed
             };
@@ -300,21 +301,22 @@ namespace ScreenLine
                 bandStart = null; bandActive = false; band.Visibility = Visibility.Collapsed; bandScroll.Stop(); bandTouched.Clear();
             };
             Closed += delegate { bandScroll.Stop(); };
-            content.Children.Add(left);
+            var leftHost = new Border { Background = LightTheme.Brush("#F4F5F7"), Child = left };
+            content.Children.Add(leftHost);
             scroll.ScrollChanged += delegate { UpdateThumbnails(); };
             Loaded += delegate { UpdateThumbnails(); if (previewItem != null) ShowPreview(previewItem); };
             var previewBody = new Grid { ClipToBounds = true };
-            previewBody.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
+            previewBody.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) });
             previewBody.RowDefinitions.Add(new RowDefinition());
             previewBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            previewBody.Children.Add(new TextBlock { Text = "预览", Margin = new Thickness(16, 10, 0, 0), FontSize = 12, Foreground = LightTheme.Brush("#65717F") });
+            previewBody.Children.Add(new TextBlock { Text = "预览", Margin = new Thickness(16, 10, 0, 0), FontSize = 12, FontWeight = FontWeights.Medium, Foreground = LightTheme.Brush("#667085") });
             Grid.SetRow(preview, 1); previewBody.Children.Add(preview);
             Grid.SetRow(previewHint, 1); previewBody.Children.Add(previewHint);
             Grid.SetRow(metadata, 2); previewBody.Children.Add(metadata);
             previewBody.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) { if (e.ClickCount == 2 && previewItem != null) act(ShotAction.Open, previewItem); };
             previewBody.ToolTip = "双击打开原图";
-            var previewPanel = new Border { Background = LightTheme.Brush("#F1F4F8"), CornerRadius = new CornerRadius(8), Margin = new Thickness(12, 12, 20, 12), Child = previewBody };
-            var right = new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(1, 0, 0, 0), Child = previewPanel };
+            var previewPanel = new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Margin = new Thickness(14, 12, 18, 12), Child = previewBody };
+            var right = new Border { Background = LightTheme.Brush("#F4F5F7"), BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(1, 0, 0, 0), Child = previewPanel };
             previewPane = right; Grid.SetColumn(right, 1); content.Children.Add(right);
             Grid.SetRow(content, 2); body.Children.Add(content);
 
@@ -342,7 +344,7 @@ namespace ScreenLine
                 button.FontWeight = FontWeights.Normal;
             }
             foreach (var button in new[] { DeleteButton, HangButton }) button.FontSize = 14;
-            var bottom = new Border { BorderBrush = LightTheme.Brush("#E8EBEF"), BorderThickness = new Thickness(0, 1, 0, 0), Child = footer };
+            var bottom = new Border { Background = LightTheme.Brush("#F9FAFC"), BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(0, 1, 0, 0), Child = footer };
             Grid.SetRow(bottom, 3); body.Children.Add(bottom);
             // 右下角缩放手柄：无边框窗口没有系统边框可拖，想放大看图就只能靠这个角。
             var grip = new Border
@@ -647,22 +649,32 @@ namespace ScreenLine
                 BorderThickness = new Thickness(1) };
             mark.Child = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             image.Children.Add(mark);
-            var frame = new Border { Child = image, Background = LightTheme.Brush("#F1F4F8"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(8) };
+            var frame = new Border { Child = image, Background = LightTheme.Brush("#F4F5F7"), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(7) };
             stack.Children.Add(frame);
-            var filename = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, Foreground = LightTheme.Brush("#283343"), Margin = new Thickness(3, 6, 0, 0) }; stack.Children.Add(filename);
-            stack.Children.Add(new TextBlock { Text = TimeLabel(item.Written), FontSize = 11, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(3, 7, 0, 0) });
+            var filename = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, Foreground = LightTheme.Brush("#1F2937"), Margin = new Thickness(3, 7, 3, 0) }; stack.Children.Add(filename);
+            stack.Children.Add(new TextBlock { Text = TimeLabel(item.Written), FontSize = 11, Foreground = LightTheme.Brush("#8A96A6"), Margin = new Thickness(3, 3, 3, 0) });
+            var cardShell = new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 7, 7, 8), Child = stack };
             var button = new Button { Style = LightTheme.ButtonStyle, Tag = "quiet", VerticalAlignment = VerticalAlignment.Top };
             string previousVisualState = null;
+            bool isHovered = false;
+            Action applyCardSurface = delegate
+            {
+                bool chosen = selected.Contains(item.Path);
+                bool focused = button.IsKeyboardFocused;
+                cardShell.Background = LightTheme.Brush(chosen ? "#F2F6FC" : (isHovered ? "#FAFBFC" : "#FFFFFF"));
+                cardShell.BorderBrush = LightTheme.Brush(chosen ? "#3B6EB5" : (focused ? "#6B94CA" : (isHovered ? "#D0D6E0" : "#E6E8EE")));
+                cardShell.BorderThickness = new Thickness(focused && !chosen ? 1.5 : 1);
+            };
             Action updateChoice = delegate
             {
                 mounted = gallery.Contains(item.Path); pinned = mounted && isPinned != null && isPinned(item.Path);
                 bool chosen = selected.Contains(item.Path);
-                string key = chosen + "|" + mounted + "|" + pinned + "|" + pendingOnly;
+                string key = chosen + "|" + mounted + "|" + pinned + "|" + pendingOnly + "|" + button.IsKeyboardFocused;
                 if (key == previousVisualState) return; previousVisualState = key;
                 filename.Text = Path.GetFileName(item.Path);
-                frame.BorderBrush = LightTheme.Brush(chosen ? "#3574D4" : "#E5EAF1");
+                applyCardSurface();
                 mark.Visibility = chosen ? Visibility.Visible : Visibility.Collapsed;
-                mark.Background = LightTheme.Brush("#3574D4"); mark.BorderBrush = LightTheme.Brush("#3574D4");
+                mark.Background = LightTheme.Brush("#3B6EB5"); mark.BorderBrush = LightTheme.Brush("#3B6EB5");
                 if (mounted)
                 {
                     stateBadge.Visibility = Visibility.Visible;
@@ -684,9 +696,8 @@ namespace ScreenLine
                 AutomationProperties.SetItemStatus(button, chosen ? (mounted ? (pinned ? "已选择，贴图中" : "已选择，已挂上") : "已选择") : pinned ? "贴图中" : mounted ? "已挂上" : "待挂");
             };
             button.IsKeyboardFocusedChanged += delegate { updateChoice(); };
-            // 悬停反馈只落在图片框上，不把下面的时间行也罩进去。
-            button.MouseEnter += delegate { frame.Background = LightTheme.Brush("#E9EEF4"); };
-            button.MouseLeave += delegate { frame.Background = LightTheme.Brush("#F1F4F8"); };
+            button.MouseEnter += delegate { isHovered = true; applyCardSurface(); };
+            button.MouseLeave += delegate { isHovered = false; applyCardSurface(); };
             button.Click += delegate
             {
                 // 点击即切换：点一下选中，再点一下取消（无需按 Ctrl）；
@@ -711,7 +722,7 @@ namespace ScreenLine
                 UpdateSelection();
             };
             button.DataContext = item;
-            button.Content = stack; button.Height = Double.NaN; button.Padding = new Thickness(0); button.Margin = new Thickness(6, 0, 6, 16);
+            button.Content = cardShell; button.Height = Double.NaN; button.Padding = new Thickness(0); button.Margin = new Thickness(5, 0, 5, 12);
             button.Template = choiceTemplate;
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.ToolTip = Path.GetFileName(item.Path);

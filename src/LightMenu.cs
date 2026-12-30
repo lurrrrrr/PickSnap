@@ -45,19 +45,19 @@ namespace ScreenLine
         </Grid>
       </Border>
       <ControlTemplate.Triggers>
-        <Trigger Property='Tag' Value='primary'><Setter TargetName='Row' Property='Background' Value='#EDF4FF'/><Setter Property='Foreground' Value='#2463AE'/></Trigger>
-        <Trigger Property='Tag' Value='danger'><Setter Property='Foreground' Value='#BB514E'/></Trigger>
-        <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#DFE6EE'/></Trigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='primary'/><Condition Property='IsHighlighted' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Row' Property='Background' Value='#D6E4F7'/></MultiTrigger>
-        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsHighlighted' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Row' Property='Background' Value='#FFF0ED'/></MultiTrigger>
+        <Trigger Property='Tag' Value='primary'><Setter TargetName='Row' Property='Background' Value='#EEF4FB'/><Setter Property='Foreground' Value='#2E5F9E'/></Trigger>
+        <Trigger Property='Tag' Value='danger'><Setter Property='Foreground' Value='#C14B47'/></Trigger>
+        <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#EFF2F6'/></Trigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='primary'/><Condition Property='IsHighlighted' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Row' Property='Background' Value='#E2ECF8'/></MultiTrigger>
+        <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='danger'/><Condition Property='IsHighlighted' Value='True'/></MultiTrigger.Conditions><Setter TargetName='Row' Property='Background' Value='#FDF1F0'/></MultiTrigger>
         <Trigger Property='IsCheckable' Value='True'><Setter TargetName='CheckBox' Property='Visibility' Value='Visible'/></Trigger>
-        <Trigger Property='IsChecked' Value='True'><Setter TargetName='CheckBox' Property='Background' Value='#2463AE'/><Setter TargetName='CheckBox' Property='BorderBrush' Value='#2463AE'/><Setter TargetName='Check' Property='Visibility' Value='Visible'/></Trigger>
+        <Trigger Property='IsChecked' Value='True'><Setter TargetName='CheckBox' Property='Background' Value='#3B6EB5'/><Setter TargetName='CheckBox' Property='BorderBrush' Value='#3B6EB5'/><Setter TargetName='Check' Property='Visibility' Value='Visible'/></Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Row' Property='Opacity' Value='0.45'/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='Separator' TargetType='Separator'>
-    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Separator'><Border Height='1' Background='#E8EBEF' Margin='8,5'/></ControlTemplate></Setter.Value></Setter>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Separator'><Border Height='1' Background='#E6E9EF' Margin='8,5'/></ControlTemplate></Setter.Value></Setter>
   </Style>
   <ControlTemplate x:Key='Note' TargetType='MenuItem'><ContentPresenter ContentSource='Header'/></ControlTemplate>
 </ResourceDictionary>"));
@@ -140,7 +140,7 @@ namespace ScreenLine
                 Icon = new Viewbox
                 {
                     Width = 17, Height = 17,
-                    Child = new Path { Data = Geometry.Parse(icons[icon]), Stroke = Brush(danger ? "#BB514E" : (primary ? "#2463AE" : "#667487")), StrokeThickness = 1.65, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }
+                    Child = new Path { Data = Geometry.Parse(icons[icon]), Stroke = Brush(danger ? "#C14B47" : (primary ? "#2E5F9E" : "#5D6B7D")), StrokeThickness = 1.65, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }
                 }
             };
             entry.Click += delegate { action(); };
@@ -160,6 +160,6 @@ namespace ScreenLine
             Items.Add(new MenuItem { Header = content, IsEnabled = false, Focusable = false, Template = (ControlTemplate)theme["Note"] });
         }
 
-        static SolidColorBrush Brush(string value) { return (SolidColorBrush)new BrushConverter().ConvertFromString(value); }
+        static SolidColorBrush Brush(string value) { return LightTheme.Brush(value); }
     }
 }

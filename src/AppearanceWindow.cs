@@ -68,7 +68,7 @@ namespace ScreenLine
                 content.Children.Add(Preview(theme, gallery));
                 var label = new Grid { Margin = new Thickness(11, 0, 11, 5) };
                 label.Children.Add(new TextBlock { Text = theme.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = LightTheme.Brush("#283343") });
-                var mark = new TextBlock { Text = "已选", FontSize = 10, Foreground = LightTheme.Brush("#2463AE"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                var mark = new TextBlock { Text = "已选", FontSize = 10, Foreground = LightTheme.Brush("#2E5F9E"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
                 selectionMarks.Add(mark); label.Children.Add(mark); content.Children.Add(label);
                 content.Children.Add(new TextBlock { Text = theme.Description, FontSize = 10,
                     Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(11, 0, 0, 10) });

@@ -9,7 +9,7 @@ const drawingStyle={stroke:'#d64c46',strokeWidth:4,fillMode:'hollow',cornerRadiu
 const textStyle={fontFamily:'Microsoft YaHei',fontSize:24,fontStyle:'normal',fill:'#d64c46',lineHeight:1.2,
   letterSpacing:0,align:'left',opacity:1,shadowOffsetX:0,shadowOffsetY:0,shadowBlur:0,shadowColor:'#000000',shadowOpacity:1};
 let textSession,textSelection,textPointer,canvasStage,textRequest=0,textCommit=Promise.resolve();
-let textResize,textBoundsFrame;
+let textResize,textBoundsFrame,eraseDrag=null,erasePreviewFrame=null,erasePreviewMap=new Map();
 let toolSession,ocrBusy=false;
 const operationTools={Crop:'裁剪',Rotate:'旋转',Resize:'调整尺寸',Brightness:'调色',Filters:'滤镜',Image:'插入图片'};
 const operationFields=['annotations','adjustments','resize','finetunes','finetunesProps','filter',
@@ -19,7 +19,7 @@ const stateKey=state=>JSON.stringify([state.annotations,state.adjustments,state.
 const send=message=>window.chrome.webview.postMessage(message);
 const showStatus=(text,error=false)=>{clearTimeout(statusTimer);status.textContent=text;status.classList.toggle('error',error);};
 const flashStatus=text=>{showStatus(text);statusTimer=setTimeout(()=>{if(status.textContent===text)showStatus('');},1800);};
-const toolTabs={Pen:'Annotate',Arrow:'Annotate',Text:'Annotate',Rect:'Annotate',Ellipse:'Annotate',Polygon:'Annotate',Line:'Annotate',Image:'Annotate',Crop:'Adjust',Rotate:'Adjust',Resize:'Resize',Brightness:'Finetune',Filters:'Filters'};
+const toolTabs={Pen:'Annotate',Arrow:'Annotate',Text:'Annotate',Erase:'Annotate',Rect:'Annotate',Ellipse:'Annotate',Polygon:'Annotate',Line:'Annotate',Image:'Annotate',Crop:'Adjust',Rotate:'Adjust',Resize:'Resize',Brightness:'Finetune',Filters:'Filters'};
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const clickNative=selector=>document.querySelector(selector)?.click();
 const readState=()=>new Promise(resolve=>editor.updateState(state=>{resolve(state);return {};}));
@@ -55,15 +55,18 @@ function syncButtons(){
   paintTextBounds();
 }
 const rotaterIconPath=new Path2D('M20 12a8 8 0 1 1-2.34-5.66M20 4.5v4.5h-4.5');
+function endRotateCursor(){document.body.classList.remove('rotating-annotation');}
 function styleRotaterHandle(){
   const tr=canvasStage?.findOne('#FIE_nodes-transformer');
   const rot=tr?.findOne('.rotater');
-  if(!rot||rot._picksnapStyled)return;
+  if(!rot)return;
+  if(typeof tr.rotateAnchorCursor==='function'&&tr.rotateAnchorCursor()!=='grab')tr.rotateAnchorCursor('grab');
+  if(rot._picksnapStyled)return;
   rot._picksnapStyled=true;
   rot.sceneFunc(function(ctx,shape){
     const cx=shape.width()/2,cy=shape.height()/2,r=10;
     const dark=document.documentElement.dataset.theme==='dark';
-    const accent=shape.stroke()||(dark?'#5b9be0':'#2463ae');
+    const accent=shape.stroke()||(dark?'#6fa3dc':'#3b6eb5');
     ctx.save();
     ctx.translate(cx,cy);
     ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
@@ -83,20 +86,26 @@ function styleRotaterHandle(){
     ctx.closePath();
     ctx.fillStrokeShape(shape);
   });
+  rot.off('.picksnap');
+  rot.on('mousedown.picksnap touchstart.picksnap',()=>document.body.classList.add('rotating-annotation'));
+  tr.off('transformend.picksnap');
+  tr.on('transformend.picksnap',endRotateCursor);
   tr.getLayer()?.batchDraw();
 }
 function syncDrawingStyle(state){
-  const selected=activeTool==='Text'&&textSelection?state?.annotations[textSelection]:state?.selectionsIds?.length===1?state.annotations[state.selectionsIds[0]]:null;
+  const selected=activeTool==='Text'&&textSelection?state?.annotations?.[textSelection]:state?.selectionsIds?.length===1?state?.annotations?.[state.selectionsIds[0]]:null;
   if(activeTool==='Image'&&selected?.name==='Image'){
     const t=Math.max(0,Math.min(95,Math.round((1-(selected.opacity??1))*100)));
     document.getElementById('imageOpacityRange').value=String(t);
     document.getElementById('imageOpacityValue').textContent=t+'%';
   }
   const style=selected&&drawingTools.has(selected.name)?selected:drawingStyle;
-  if(selected?.name==='Text'&&!textSession)Object.assign(textStyle,{fontSize:selected.fontSize,fill:selected.fill});
+  if(selected?.name==='Text'&&!textSession)Object.assign(textStyle,{fontSize:selected.fontSize,fill:selected.fill,fontStyle:selected.fontStyle||'normal'});
   document.querySelectorAll('[data-color]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color===(activeTool==='Text'?textStyle.fill:style.stroke))));
   document.querySelectorAll('[data-width]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.width)===style.strokeWidth)));
   document.querySelectorAll('[data-size]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.size)===textStyle.fontSize)));
+  const boldBtn=document.getElementById('textBold');
+  if(boldBtn)boldBtn.setAttribute('aria-pressed',String((textStyle.fontStyle||'').includes('bold')));
   const isSolid=selected?Boolean(selected.fill&&selected.fill!=='transparent'):drawingStyle.fillMode==='solid';
   document.getElementById('fillHollow').setAttribute('aria-pressed',String(!isSolid));
   document.getElementById('fillSolid').setAttribute('aria-pressed',String(isSolid));
@@ -108,16 +117,63 @@ function syncDrawingStyle(state){
   document.getElementById('opacityValue').textContent=transparency+'%';
   styleRotaterHandle();
 }
+function colorLuminance(hex){
+  if(typeof hex!=='string'||!/^#[0-9a-f]{6}$/i.test(hex))return 128;
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return 0.299*r+0.587*g+0.114*b;
+}
+function samplePointDark(stagePoint){
+  try{
+    const layer=canvasStage?.findOne('#FIE_design-layer');
+    const canvas=layer?.getCanvas()?._canvas;
+    if(!canvas)return document.documentElement.dataset.theme==='dark';
+    const dpr=layer.getCanvas().getPixelRatio()||1;
+    const cx=Math.round(stagePoint.x*dpr),cy=Math.round(stagePoint.y*dpr);
+    const half=Math.max(4,Math.round(7*dpr));
+    const sx=Math.max(0,cx-half),sy=Math.max(0,cy-half);
+    const sw=Math.min(canvas.width-sx,half*2+1),sh=Math.min(canvas.height-sy,half*2+1);
+    if(sw<=0||sh<=0)return document.documentElement.dataset.theme==='dark';
+    const data=canvas.getContext('2d',{willReadFrequently:true}).getImageData(sx,sy,sw,sh).data;
+    let sum=0,count=0;
+    const step=Math.max(1,Math.floor((sw*sh)/64))*4;
+    for(let i=0;i<data.length;i+=step){
+      if(data[i+3]<30)continue;
+      sum+=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+      count++;
+    }
+    if(!count)return document.documentElement.dataset.theme==='dark';
+    return (sum/count)<128;
+  }catch{return document.documentElement.dataset.theme==='dark';}
+}
+function resolveTextSurface(isDarkBg,inkHex){
+  const lum=colorLuminance(inkHex);
+  if(lum>210)return 'dark';
+  if(lum<50)return 'light';
+  return isDarkBg?'dark':'light';
+}
 function updateTextStyle(change){
   Object.assign(textStyle,change);syncDrawingStyle();
-  if(textSession){Object.assign(textSession.style,change);resizeTextInput();send({action:'dirty',value:!!textSession.input.value.trim()||currentKey!==baseline});return;}
+  if(textSession){
+    Object.assign(textSession.style,change);
+    textSession.input.dataset.surface=resolveTextSurface(textSession.darkBg,textSession.style.fill);
+    resizeTextInput();textSession.input.focus({preventScroll:true});
+    send({action:'dirty',value:!!textSession.input.value.trim()||currentKey!==baseline});return;
+  }
   editor.updateState(state=>{
     const id=textSelection;
     const annotation=state.annotations[id];
     if(annotation?.name!=='Text')return {};
-    const ratio=change.fontSize?change.fontSize/annotation.fontSize:1;
-    return {annotations:{[id]:{...change,width:annotation.width*ratio,height:annotation.height*ratio}},isDesignState:true};
+    const next={...annotation,...change};
+    const ctx=document.createElement('canvas').getContext('2d');
+    const fw=(next.fontStyle||'').includes('bold')?'bold':'normal';
+    const fi=(next.fontStyle||'').includes('italic')?'italic':'normal';
+    ctx.font=fi+' '+fw+' '+next.fontSize+'px '+(next.fontFamily||'Microsoft YaHei');
+    const lines=(next.text||' ').split('\n');
+    const width=Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width))+next.fontSize/2);
+    const height=Math.ceil(lines.length*next.fontSize*(next.lineHeight||1.2));
+    return {annotations:{[id]:{...change,width,height}},isDesignState:true};
   });
+  requestAnimationFrame(paintTextBounds);
 }
 function paintTextBounds(){
   const frame=document.getElementById('textBounds');
@@ -126,6 +182,7 @@ function paintTextBounds(){
   if(frame.hidden)return;
   const bounds=canvasStage.container().getBoundingClientRect(),matrix=node.getAbsoluteTransform().getMatrix().slice();
   matrix[4]+=bounds.x;matrix[5]+=bounds.y;
+  frame.dataset.surface=samplePointDark({x:matrix[4]-bounds.x+node.width()/2,y:matrix[5]-bounds.y+node.height()/2})?'dark':'light';
   frame.style.transform='matrix('+matrix.join(',')+')';
   frame.style.width=node.width()+'px';frame.style.height=node.height()+'px';
 }
@@ -236,15 +293,17 @@ async function beginText(event){
   if(!node&&(position.x<0||position.y<0||position.x>state.shownImageDimensions.width||position.y>state.shownImageDimensions.height))return;
   const annotation=node?state.annotations[node.id()]:{};
   textSelection=node?node.id():null;
-  if(node)Object.assign(textStyle,{fontFamily:annotation.fontFamily,fontSize:annotation.fontSize,fontStyle:annotation.fontStyle,fill:annotation.fill});
+  if(node)Object.assign(textStyle,{fontFamily:annotation.fontFamily||'Microsoft YaHei',fontSize:annotation.fontSize||24,fontStyle:annotation.fontStyle||'normal',fill:annotation.fill||textStyle.fill});
+  const darkBg=samplePointDark(point);
   const input=document.createElement('textarea');
   input.className='text-input';input.setAttribute('aria-label','输入文字');input.placeholder='输入文字';input.spellcheck=false;
   input.value=annotation.text||'';
+  input.dataset.surface=resolveTextSurface(darkBg,(annotation.fill||textStyle.fill));
   const matrix=(node||layer).getAbsoluteTransform().getMatrix().slice();
   if(!node){matrix[4]=point.x;matrix[5]=point.y;}
   matrix[4]+=bounds.x;matrix[5]+=bounds.y;
   input.style.transform='matrix('+matrix.join(',')+')';
-  textSession={id:node?node.id():'text-'+crypto.randomUUID(),annotation,node,input,
+  textSession={id:node?node.id():'text-'+crypto.randomUUID(),annotation,node,input,darkBg,
     x:node?annotation.x:position.x,y:node?annotation.y:position.y,style:{...annotation,...textStyle}};
   if(node){node.hide();layer.batchDraw();}
   paintTextBounds();
@@ -255,9 +314,23 @@ async function beginText(event){
       event.preventDefault();event.stopPropagation();finishText(event.key==='Escape');
     }
   });
-  document.body.appendChild(input);resizeTextInput();input.focus();syncDrawingStyle();
+  // Filerobot's CanvasStage listens to container mouseenter and calls container.focus(),
+  // which steals keyboard focus whenever the pointer drifts outside the text input box.
+  // Keep focus pinned to the active text input until the user explicitly commits or cancels.
+  input.addEventListener('blur',()=>{
+    const active=textSession;
+    if(!active||active.input!==input)return;
+    queueMicrotask(()=>{
+      if(textSession===active&&document.activeElement!==input&&(!document.activeElement||document.activeElement===document.body||document.activeElement.closest?.('#editor'))){
+        input.focus({preventScroll:true});
+      }
+    });
+  });
+  document.body.appendChild(input);resizeTextInput();input.focus({preventScroll:true});
+  input.setSelectionRange(input.value.length,input.value.length);
+  syncDrawingStyle();
   await nextFrame();
-  if(request===textRequest&&textSession?.input===input)input.focus();
+  if(request===textRequest&&textSession?.input===input)input.focus({preventScroll:true});
 }
 function textNodeAtPoint(stage,point){
   const hit=stage.getIntersection(point);
@@ -271,8 +344,11 @@ function textNodeAtPoint(stage,point){
   })||null;
 }
 function buildToolConfig(tool){
-  const base={stroke:drawingStyle.stroke,strokeWidth:drawingStyle.strokeWidth,opacity:drawingStyle.opacity};
+  const base={stroke:drawingStyle.stroke,strokeWidth:drawingStyle.strokeWidth,opacity:drawingStyle.opacity,lineCap:'round',lineJoin:'round'};
   if(fillTools.has(tool))base.fill=drawingStyle.fillMode==='solid'?drawingStyle.stroke:'transparent';
+  else if(tool==='Arrow'){base.fill=drawingStyle.stroke;const ptr=Math.max(10,Math.round(drawingStyle.strokeWidth*2.5+4));base.pointerLength=ptr;base.pointerWidth=ptr;}
+  else base.fill='transparent';
+  if(tool==='Pen'){base.tension=0.35;base.selectAnnotationAfterDrawing=false;}
   if(tool==='Rect')base.cornerRadius=drawingStyle.cornerRadius;
   return base;
 }
@@ -289,8 +365,15 @@ async function updateDrawingStyle(change,commit=true){
       const ann=annotations[id];
       if(!ann||!drawingTools.has(ann.name))continue;
       const patch={};
-      if('stroke' in change){patch.stroke=change.stroke;if(fillTools.has(ann.name)&&ann.fill&&ann.fill!=='transparent')patch.fill=change.stroke;}
-      if('strokeWidth' in change)patch.strokeWidth=change.strokeWidth;
+      if('stroke' in change){
+        patch.stroke=change.stroke;
+        if(ann.name==='Arrow')patch.fill=change.stroke;
+        else if(fillTools.has(ann.name)&&ann.fill&&ann.fill!=='transparent')patch.fill=change.stroke;
+      }
+      if('strokeWidth' in change){
+        patch.strokeWidth=change.strokeWidth;
+        if(ann.name==='Arrow'){const ptr=Math.max(10,Math.round(change.strokeWidth*2.5+4));patch.pointerLength=ptr;patch.pointerWidth=ptr;}
+      }
       if('fillMode' in change&&fillTools.has(ann.name))patch.fill=change.fillMode==='solid'?(ann.stroke||drawingStyle.stroke):'transparent';
       if('cornerRadius' in change&&ann.name==='Rect')patch.cornerRadius=change.cornerRadius;
       if('opacity' in change)patch.opacity=change.opacity;
@@ -329,24 +412,296 @@ function commitSliderStyle(change){
     history=await readState();
   });
 }
+async function deleteAnnotationIds(idsToDelete,stateOverride=null){
+  const state=stateOverride||await readState();
+  const ids=[...idsToDelete].filter(id=>state.annotations?.[id]);
+  if(ids.length===0)return 0;
+  const nextAnnotations={...state.annotations};
+  for(const id of ids)delete nextAnnotations[id];
+  textSelection=null;activeSelectionIds=[];
+  // Snapshot pre-delete design state for Undo, then replace annotations synchronously in one React batch
+  // so React never renders an intermediate frame with annotations===null (which crashes Filerobot's AO hook).
+  const snap={
+    imgSrc:state.imgSrc,finetunes:state.finetunes,finetunesProps:state.finetunesProps,
+    filter:state.filter,adjustments:state.adjustments,annotations:state.annotations,resize:state.resize
+  };
+  editor.updateState({annotations:null,selectionsIds:[],isDesignState:false});
+  editor.updateState(st=>({
+    annotations:nextAnnotations,
+    selectionsIds:[],
+    pastDesignStates:[snap,...(st.pastDesignStates||[])],
+    futureDesignStates:[],
+    hasUndo:true,
+    hasRedo:false,
+    isResetted:false,
+    haveNotSavedChanges:true,
+    isDesignState:false
+  }));
+  await nextFrame();
+  history=await readState();
+  currentKey=stateKey(history);
+  send({action:'dirty',value:currentKey!==baseline});
+  paintTextBounds();syncButtons();syncDrawingStyle(history);
+  return ids.length;
+}
 async function deleteSelectedAnnotations(){
   if(!ready||busy||textSession)return;
   const state=await readState();
   const ids=new Set(state.selectionsIds||[]);
   if(textSelection&&state.annotations?.[textSelection])ids.add(textSelection);
-  if(ids.size===0)return;
-  const nextAnnotations={...state.annotations};
-  for(const id of ids)delete nextAnnotations[id];
-  textSelection=null;activeSelectionIds=[];
-  // Push pre-delete state to undo stack first, then apply remaining annotations without a second history entry.
-  editor.updateState({annotations:null,selectionsIds:[],isDesignState:true});
-  await nextFrame();
-  editor.updateState({annotations:nextAnnotations,selectionsIds:[],isDesignState:false});
-  await nextFrame();
-  history=await readState();
-  currentKey=stateKey(history);
-  send({action:'dirty',value:currentKey!==baseline});
-  paintTextBounds();syncButtons();
+  await deleteAnnotationIds(ids,state);
+}
+function segHitsRect(ax,ay,bx,by,x1,y1,x2,y2){
+  let t0=0,t1=1;
+  const dx=bx-ax,dy=by-ay;
+  const clip=(p,q)=>{
+    if(p===0)return q>=0;
+    const r=q/p;
+    if(p<0){if(r>t1)return false;if(r>t0)t0=r;}
+    else{if(r<t0)return false;if(r<t1)t1=r;}
+    return true;
+  };
+  return clip(-dx,ax-x1)&&clip(dx,x2-ax)&&clip(-dy,ay-y1)&&clip(dy,y2-ay);
+}
+function pointInPoly(px,py,pts){
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;
+    if(((yi>py)!==(yj>py))&&(px<(xj-xi)*(py-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+}
+function polyHitsRect(pts,x1,y1,x2,y2,filled,pad=0){
+  const rx1=x1-pad,ry1=y1-pad,rx2=x2+pad,ry2=y2+pad;
+  for(const p of pts)if(p.x>=rx1&&p.x<=rx2&&p.y>=ry1&&p.y<=ry2)return true;
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length];
+    if(segHitsRect(a.x,a.y,b.x,b.y,rx1,ry1,rx2,ry2))return true;
+  }
+  if(filled){
+    if(pointInPoly((x1+x2)/2,(y1+y2)/2,pts))return true;
+  }
+  return false;
+}
+function sampleQuadratic(ax,ay,cx,cy,bx,by,out,steps=4){
+  for(let k=1;k<=steps;k++){
+    const t=k/steps,u=1-t;
+    out.push({x:u*u*ax+2*u*t*cx+t*t*bx,y:u*u*ay+2*u*t*cy+t*t*by});
+  }
+}
+function sampleCubic(ax,ay,c1x,c1y,c2x,c2y,bx,by,out,steps=4){
+  for(let k=1;k<=steps;k++){
+    const t=k/steps,u=1-t;
+    out.push({
+      x:u*u*u*ax+3*u*u*t*c1x+3*u*t*t*c2x+t*t*t*bx,
+      y:u*u*u*ay+3*u*u*t*c1y+3*u*t*t*c2y+t*t*t*by
+    });
+  }
+}
+function roundedRectLocalPoints(w,h,r,steps=5){
+  const pts=[];
+  const addArc=(cx,cy,a0,a1)=>{
+    for(let k=0;k<=steps;k++){
+      const a=a0+(a1-a0)*(k/steps);
+      pts.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r});
+    }
+  };
+  addArc(w-r,r,-Math.PI/2,0);
+  addArc(w-r,h-r,0,Math.PI/2);
+  addArc(r,h-r,Math.PI/2,Math.PI);
+  addArc(r,r,Math.PI,Math.PI*1.5);
+  return pts;
+}
+function arrowHeadLocalPoly(ax,ay,bx,by,length,width){
+  const dx=bx-ax,dy=by-ay,dist=Math.hypot(dx,dy);
+  if(dist<0.001)return null;
+  const ux=dx/dist,uy=dy/dist,nx=-uy,ny=ux;
+  const baseX=bx-ux*length,baseY=by-uy*length,hw=width/2;
+  return [{x:bx,y:by},{x:baseX+nx*hw,y:baseY+ny*hw},{x:baseX-nx*hw,y:baseY-ny*hw}];
+}
+function annotationHitsRect(node,ann,x1,y1,x2,y2){
+  const rect=node.getClientRect();
+  if(rect.width<=0&&rect.height<=0)return false;
+  const tf=node.getAbsoluteTransform();
+  const absScale=Math.max(Math.abs(node.getAbsoluteScale().x||1),Math.abs(node.getAbsoluteScale().y||1));
+  const pad=Math.max(3,((ann?.strokeWidth??4)*absScale)/2);
+  if(rect.x-pad>x2||rect.x+rect.width+pad<x1||rect.y-pad>y2||rect.y+rect.height+pad<y1)return false;
+  const curveSteps=Math.max(4,Math.min(16,Math.ceil(4*absScale)));
+  const name=ann?.name||node.name?.();
+  if(name==='Pen'||name==='Line'||name==='Arrow'){
+    const raw=node.points?.()||ann?.points;
+    if(Array.isArray(raw)&&raw.length>=4){
+      const localPts=[{x:raw[0],y:raw[1]}];
+      const tension=typeof node.tension==='function'?node.tension():(ann?.tension||0);
+      if(tension!==0&&raw.length>4&&typeof node.getTensionPoints==='function'){
+        const tp=node.getTensionPoints();
+        if(Array.isArray(tp)&&tp.length>=4){
+          sampleQuadratic(raw[0],raw[1],tp[0],tp[1],tp[2],tp[3],localPts,curveSteps);
+          let px=tp[2],py=tp[3];
+          for(let r=4;r<tp.length-2;r+=6){
+            sampleCubic(px,py,tp[r],tp[r+1],tp[r+2],tp[r+3],tp[r+4],tp[r+5],localPts,curveSteps);
+            px=tp[r+4];py=tp[r+5];
+          }
+          sampleQuadratic(px,py,tp[tp.length-2],tp[tp.length-1],raw[raw.length-2],raw[raw.length-1],localPts,curveSteps);
+        }
+      }
+      if(localPts.length===1){
+        for(let i=2;i<raw.length;i+=2)localPts.push({x:raw[i],y:raw[i+1]});
+      }
+      let prev=tf.point(localPts[0]);
+      for(let i=1;i<localPts.length;i++){
+        const cur=tf.point(localPts[i]);
+        if(segHitsRect(prev.x,prev.y,cur.x,cur.y,x1-pad,y1-pad,x2+pad,y2+pad))return true;
+        prev=cur;
+      }
+      if(name==='Arrow'){
+        const pLen=typeof node.pointerLength==='function'?node.pointerLength():(ann?.pointerLength||12);
+        const pWid=typeof node.pointerWidth==='function'?node.pointerWidth():(ann?.pointerWidth||12);
+        const endAt=typeof node.pointerAtEnding==='function'?node.pointerAtEnding():true;
+        const startAt=typeof node.pointerAtBeginning==='function'?node.pointerAtBeginning():false;
+        if(endAt){
+          const head=arrowHeadLocalPoly(raw[raw.length-4],raw[raw.length-3],raw[raw.length-2],raw[raw.length-1],pLen,pWid);
+          if(head&&polyHitsRect(head.map(p=>tf.point(p)),x1,y1,x2,y2,true,Math.max(1,pad*0.35)))return true;
+        }
+        if(startAt){
+          const head=arrowHeadLocalPoly(raw[2],raw[3],raw[0],raw[1],pLen,pWid);
+          if(head&&polyHitsRect(head.map(p=>tf.point(p)),x1,y1,x2,y2,true,Math.max(1,pad*0.35)))return true;
+        }
+      }
+      return false;
+    }
+  }
+  if(name==='Rect'||name==='Text'||name==='Image'){
+    const w=node.width?.()||0,h=node.height?.()||0;
+    if(w>0&&h>0){
+      const rawR=name==='Rect'?(typeof node.cornerRadius==='function'?node.cornerRadius():(ann?.cornerRadius||0)):0;
+      const r=Math.max(0,Math.min(Array.isArray(rawR)?rawR[0]||0:Number(rawR)||0,w/2,h/2));
+      const arcSteps=Math.max(5,Math.min(16,Math.ceil(5*absScale)));
+      const local=r>0.5?roundedRectLocalPoints(w,h,r,arcSteps):[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
+      const pts=local.map(p=>tf.point(p));
+      const filled=name==='Text'||name==='Image'||Boolean(ann?.fill&&ann.fill!=='transparent');
+      return polyHitsRect(pts,x1,y1,x2,y2,filled,name==='Rect'?pad:0);
+    }
+  }
+  if(name==='Ellipse'){
+    const rx=node.radiusX?.()||0,ry=node.radiusY?.()||0;
+    if(rx>0&&ry>0){
+      const segs=Math.max(24,Math.min(64,Math.ceil(24*absScale)));
+      const pts=[];
+      for(let i=0;i<segs;i++){const a=(i/segs)*Math.PI*2;pts.push(tf.point({x:Math.cos(a)*rx,y:Math.sin(a)*ry}));}
+      const filled=Boolean(ann?.fill&&ann.fill!=='transparent');
+      return polyHitsRect(pts,x1,y1,x2,y2,filled,pad);
+    }
+  }
+  if(name==='Polygon'){
+    const r=node.radius?.()||0,sides=node.sides?.()||3;
+    if(r>0){
+      const pts=[];
+      for(let i=0;i<sides;i++){const a=(i/sides)*Math.PI*2;pts.push(tf.point({x:r*Math.sin(a),y:-r*Math.cos(a)}));}
+      const filled=Boolean(ann?.fill&&ann.fill!=='transparent');
+      return polyHitsRect(pts,x1,y1,x2,y2,filled,pad);
+    }
+  }
+  return true;
+}
+function annotationsInMarquee(state,left,top,right,bottom){
+  if(!canvasStage||!state?.annotations)return [];
+  const bounds=canvasStage.container().getBoundingClientRect();
+  const x1=left-bounds.x,y1=top-bounds.y,x2=right-bounds.x,y2=bottom-bounds.y;
+  const hits=[];
+  for(const id of Object.keys(state.annotations)){
+    const node=canvasStage.findOne('#'+id);
+    if(!node||!node.isVisible())continue;
+    if(annotationHitsRect(node,state.annotations[id],x1,y1,x2,y2))hits.push(id);
+  }
+  return hits;
+}
+function clearErasePreview(){
+  if(erasePreviewFrame){cancelAnimationFrame(erasePreviewFrame);erasePreviewFrame=null;}
+  if(!erasePreviewMap.size)return;
+  for(const entry of erasePreviewMap.values()){
+    try{entry.node.opacity(entry.opacity);}catch{}
+  }
+  erasePreviewMap.clear();
+  canvasStage?.findOne('#FIE_design-layer')?.batchDraw();
+}
+function updateErasePreview(){
+  erasePreviewFrame=null;
+  if(!eraseDrag||!canvasStage)return;
+  const moved=Math.hypot(eraseDrag.curX-eraseDrag.startX,eraseDrag.curY-eraseDrag.startY)>=5;
+  if(!moved){clearErasePreview();return;}
+  const state=eraseDrag.state;
+  const hits=new Set(annotationsInMarquee(state,Math.min(eraseDrag.startX,eraseDrag.curX),Math.min(eraseDrag.startY,eraseDrag.curY),Math.max(eraseDrag.startX,eraseDrag.curX),Math.max(eraseDrag.startY,eraseDrag.curY)));
+  let dirtyLayer=false;
+  for(const [id,entry] of [...erasePreviewMap.entries()]){
+    if(!hits.has(id)){try{entry.node.opacity(entry.opacity);}catch{}erasePreviewMap.delete(id);dirtyLayer=true;}
+  }
+  for(const id of hits){
+    if(erasePreviewMap.has(id))continue;
+    const node=canvasStage.findOne('#'+id);
+    if(!node)continue;
+    const orig=node.opacity();
+    erasePreviewMap.set(id,{node,opacity:orig});
+    node.opacity(orig*0.35);
+    dirtyLayer=true;
+  }
+  if(dirtyLayer)canvasStage.findOne('#FIE_design-layer')?.batchDraw();
+  showStatus(hits.size?'松开清除 '+hits.size+' 个标注':'框选要清除的标注');
+}
+function cancelEraseMarquee(){
+  if(!eraseDrag)return;
+  eraseDrag=null;
+  clearErasePreview();
+  document.getElementById('eraseMarquee').hidden=true;
+  showStatus('');
+}
+function startEraseMarquee(event){
+  if(!canvasStage||!ready||busy)return;
+  eraseDrag={startX:event.clientX,startY:event.clientY,curX:event.clientX,curY:event.clientY,state:history};
+  readState().then(st=>{if(eraseDrag)eraseDrag.state=st;});
+  const box=document.getElementById('eraseMarquee');
+  box.style.left=event.clientX+'px';box.style.top=event.clientY+'px';
+  box.style.width='0px';box.style.height='0px';box.hidden=false;
+}
+function moveEraseMarquee(event){
+  if(!eraseDrag)return;
+  eraseDrag.curX=event.clientX;eraseDrag.curY=event.clientY;
+  const left=Math.min(eraseDrag.startX,eraseDrag.curX),top=Math.min(eraseDrag.startY,eraseDrag.curY);
+  const w=Math.abs(eraseDrag.curX-eraseDrag.startX),h=Math.abs(eraseDrag.curY-eraseDrag.startY);
+  const box=document.getElementById('eraseMarquee');
+  box.style.left=left+'px';box.style.top=top+'px';box.style.width=w+'px';box.style.height=h+'px';
+  if(!erasePreviewFrame)erasePreviewFrame=requestAnimationFrame(updateErasePreview);
+}
+async function finishEraseMarquee(){
+  if(!eraseDrag)return;
+  const {startX,startY,curX,curY}=eraseDrag;
+  eraseDrag=null;
+  clearErasePreview();
+  document.getElementById('eraseMarquee').hidden=true;
+  const state=await readState();
+  const moved=Math.hypot(curX-startX,curY-startY)>=5;
+  let targets=[];
+  if(moved){
+    targets=annotationsInMarquee(state,Math.min(startX,curX),Math.min(startY,curY),Math.max(startX,curX),Math.max(startY,curY));
+  }else if(canvasStage){
+    const bounds=canvasStage.container().getBoundingClientRect();
+    const point={x:startX-bounds.x,y:startY-bounds.y};
+    const hit=canvasStage.getIntersection(point);
+    const hitId=hit?.id?.();
+    if(hitId&&state.annotations?.[hitId])targets=[hitId];
+    else{
+      const tNode=textNodeAtPoint(canvasStage,point);
+      if(tNode&&state.annotations?.[tNode.id()])targets=[tNode.id()];
+    }
+  }
+  if(targets.length){
+    const n=await deleteAnnotationIds(targets,state);
+    if(n>0)flashStatus('已清除 '+n+' 个标注（Ctrl+Z 可撤销）');
+  }else if(moved){
+    flashStatus('框选区域内没有标注');
+  }else{
+    showStatus('');
+  }
 }
 async function copySelectedAnnotations(){
   if(!ready||busy||textSession)return false;
@@ -453,43 +808,87 @@ function chooseTool(tool){
   document.body.dataset.operation=String(!!session);
   document.getElementById('toolNavigation').hidden=!session;
   document.getElementById('toolTitle').textContent=operationTools[tool]||'';
+  cancelEraseMarquee();
+  if(canvasStage?.content)canvasStage.content.style.cursor='';
   // 切换工具只更新编辑器状态，保留图片、标注和撤销历史。
   editor.updateState(state=>{
     if(session&&!session.snapshot){
       session.snapshot=Object.fromEntries(operationFields.map(key=>[key,state[key]]));
     }
-    return {tabId:tab,toolId:tool==='Text'?'Image':tool,selectionsIds:[],pointerCssIcon:tab==='Annotate'?'crosshair':'default'};
+    return {tabId:tab,toolId:(tool==='Text'||tool==='Erase')?'Image':tool,selectionsIds:[],pointerCssIcon:tab==='Annotate'?'crosshair':'default'};
   });
   syncButtons();
   syncDrawingStyle();
+  if(tool==='Erase')flashStatus('拖拽框选区域或点击标注一键清除');
   if(tool==='Resize')syncResizeInputs();
 }
-let resizeLocked=true;
+const MAX_RESIZE_DIM=16000;
+let resizeLocked=true,resizePreState=null,resizeDirty=false,resizeLastAxis='w';
 async function syncResizeInputs(){
+  resizePreState=null;resizeDirty=false;
   const st=await readState();
   const w=Math.round(st?.resize?.width||st?.originalImage?.width||0);
   const h=Math.round(st?.resize?.height||st?.originalImage?.height||0);
   if(w>0)document.getElementById('resizeW').value=String(w);
   if(h>0)document.getElementById('resizeH').value=String(h);
 }
-function applyResizeInputs(changedAxis){
+function clampResizePair(w,h,axis){
+  let clamped=false;
+  const ratio=resizeLocked&&origImageSize?.width&&origImageSize?.height?origImageSize.width/origImageSize.height:null;
+  if(w>MAX_RESIZE_DIM){w=MAX_RESIZE_DIM;clamped=true;if(ratio)h=Math.max(1,Math.round(w/ratio));}
+  if(h>MAX_RESIZE_DIM){h=MAX_RESIZE_DIM;clamped=true;if(ratio)w=Math.max(1,Math.round(h*ratio));}
+  if(w<1){w=1;clamped=true;if(ratio)h=Math.max(1,Math.min(MAX_RESIZE_DIM,Math.round(w/ratio)));}
+  if(h<1){h=1;clamped=true;if(ratio)w=Math.max(1,Math.min(MAX_RESIZE_DIM,Math.round(h*ratio)));}
+  if(w>MAX_RESIZE_DIM){w=MAX_RESIZE_DIM;clamped=true;}
+  if(h>MAX_RESIZE_DIM){h=MAX_RESIZE_DIM;clamped=true;}
+  return {w,h,clamped};
+}
+function applyResizeInputs(changedAxis,commit=false){
+  resizeLastAxis=changedAxis||resizeLastAxis;
   const wEl=document.getElementById('resizeW'),hEl=document.getElementById('resizeH');
   let w=parseInt(wEl.value,10),h=parseInt(hEl.value,10);
+  if(!(w>0)||!(h>0)){
+    if(commit&&origImageSize?.width){syncResizeInputs();flashStatus('请输入 1～16000 之间的有效像素尺寸');}
+    return;
+  }
   if(resizeLocked&&origImageSize?.width&&origImageSize?.height){
     const ratio=origImageSize.width/origImageSize.height;
-    if(changedAxis==='w'&&w>0){h=Math.max(1,Math.round(w/ratio));hEl.value=String(h);}
-    else if(changedAxis==='h'&&h>0){w=Math.max(1,Math.round(h*ratio));wEl.value=String(w);}
+    if(changedAxis==='w'){h=Math.max(1,Math.round(w/ratio));}
+    else if(changedAxis==='h'){w=Math.max(1,Math.round(h*ratio));}
   }
-  if(w>0&&h>0)editor.updateState({resize:{width:w,height:h,manualChangeDisabled:false},isDesignState:true});
+  const fixed=clampResizePair(w,h,changedAxis);
+  w=fixed.w;h=fixed.h;
+  if(fixed.clamped){
+    wEl.value=String(w);hEl.value=String(h);
+    flashStatus('尺寸限制在 1～16000 px，已自动调整');
+  }else{
+    if(changedAxis==='w'&&resizeLocked)hEl.value=String(h);
+    else if(changedAxis==='h'&&resizeLocked)wEl.value=String(w);
+  }
+  if(!resizePreState){
+    resizePreState=history?.resize?{...history.resize}:{width:null,height:null,manualChangeDisabled:false};
+  }
+  if(!commit){
+    resizeDirty=true;
+    editor.updateState({resize:{width:w,height:h,manualChangeDisabled:false},isDesignState:false});
+    return;
+  }
+  if(!resizeDirty&&history?.resize?.width===w&&history?.resize?.height===h){resizePreState=null;return;}
+  const pre=resizePreState;
+  resizePreState=null;resizeDirty=false;
+  editor.updateState({resize:pre,isDesignState:false});
+  editor.updateState({resize:{width:w,height:h,manualChangeDisabled:false},isDesignState:true});
 }
 async function finishTool(apply){
   const session=toolSession;
   if(!session?.snapshot)return;
+  if(apply&&session.tool==='Resize'&&resizeDirty)applyResizeInputs(resizeLastAxis,true);
+  else{resizePreState=null;resizeDirty=false;}
   toolSession=null;
   if(!apply){
     // 更新接口会合并对象；在同一批更新中替换完整快照，避免留下新插入的图片或尺寸字段。
     editor.updateState({annotations:null,adjustments:null,resize:null,finetunesProps:null});
-    editor.updateState({...session.snapshot,isDesignState:false,selectionsIds:[]});
+    editor.updateState({...session.snapshot,annotations:session.snapshot.annotations||{},isDesignState:false,selectionsIds:[]});
   }
   chooseTool(session.returnTool);
   await nextFrame();
@@ -567,11 +966,11 @@ window.startEditor=async function(options){
   await new Promise((resolve,reject)=>{source.onload=resolve;source.onerror=reject;source.src=options.source;});
   const {TABS,TOOLS}=FilerobotImageEditor;
   const palette=options.dark?{
-    'accent-primary':'#5b9be0','accent-primary-active':'#4a87c9','bg-primary':'#23262b','bg-primary-active':'#2c3a4c',
+    'accent-primary':'#6fa3dc','accent-primary-active':'#568bc7','bg-primary':'#23262b','bg-primary-active':'#233245',
     'bg-secondary':'#1d2025','txt-primary':'#e7eaf0','txt-secondary':'#a6b0bc',
     'icons-primary':'#c6ced8','icons-secondary':'#8f99a6','borders-secondary':'#333940','borders-primary':'#3a4048'
   }:{
-    'accent-primary':'#2463ae','accent-primary-active':'#1b5498','bg-primary-active':'#edf4ff','bg-secondary':'#f0f1f3',
+    'accent-primary':'#3b6eb5','accent-primary-active':'#315fa0','bg-primary-active':'#eef4fb','bg-secondary':'#f0f1f3',
     'icons-primary':'#536172','icons-secondary':'#65717f','borders-secondary':'#e5e9ef','borders-primary':'#dce2ea'
   };
   editor=new FilerobotImageEditor(document.getElementById('editor'),{
@@ -581,8 +980,10 @@ window.startEditor=async function(options){
     useZoomPresetsMenu:false,
     defaultSavedImageType:'png',defaultTabId:TABS.ANNOTATE,defaultToolId:TOOLS.RECT,
     tabsIds:[TABS.ANNOTATE,TABS.ADJUST,TABS.RESIZE,TABS.FINETUNE,TABS.FILTERS],
-    annotationsCommon:{fill:'#d64c46',stroke:'#d64c46',strokeWidth:4},
-    Arrow:{strokeWidth:4},Pen:{strokeWidth:4},Line:{strokeWidth:4},
+    annotationsCommon:{fill:'transparent',stroke:'#d64c46',strokeWidth:4,lineCap:'round',lineJoin:'round'},
+    Arrow:{strokeWidth:4,fill:'#d64c46',lineCap:'round',lineJoin:'round',pointerLength:14,pointerWidth:14},
+    Pen:{strokeWidth:4,fill:'transparent',lineCap:'round',lineJoin:'round',tension:0.35,selectAnnotationAfterDrawing:false},
+    Line:{strokeWidth:4,fill:'transparent',lineCap:'round',lineJoin:'round'},
     Rect:{fill:'transparent'},Ellipse:{fill:'transparent'},Polygon:{fill:'transparent'},
     Text:{text:'',...textStyle,fonts:['Microsoft YaHei'],stroke:'transparent',strokeWidth:0},
     Rotate:{angle:90,componentType:'buttons'},
@@ -677,6 +1078,7 @@ document.querySelectorAll('[data-action]').forEach(button=>button.addEventListen
 }));
 document.querySelectorAll('[data-color]').forEach(button=>button.addEventListener('click',()=>activeTool==='Text'?updateTextStyle({fill:button.dataset.color}):updateDrawingStyle({stroke:button.dataset.color})));
 document.querySelectorAll('[data-size]').forEach(button=>button.addEventListener('click',()=>updateTextStyle({fontSize:Number(button.dataset.size)})));
+document.getElementById('textBold').addEventListener('click',()=>updateTextStyle({fontStyle:(textStyle.fontStyle||'').includes('bold')?'normal':'bold'}));
 document.querySelectorAll('[data-width]').forEach(button=>button.addEventListener('click',()=>updateDrawingStyle({strokeWidth:Number(button.dataset.width)})));
 document.querySelectorAll('[data-tool]').forEach(button=>button.addEventListener('click',()=>chooseTool(button.dataset.tool)));
 document.querySelectorAll('[data-panel-toggle]').forEach(button=>button.addEventListener('click',()=>{
@@ -735,8 +1137,10 @@ document.getElementById('flipX').addEventListener('click',()=>{
 document.getElementById('flipY').addEventListener('click',()=>{
   editor.updateState(state=>({adjustments:{...state.adjustments,isFlippedY:!state.adjustments?.isFlippedY},isDesignState:true}));
 });
-document.getElementById('resizeW').addEventListener('input',()=>applyResizeInputs('w'));
-document.getElementById('resizeH').addEventListener('input',()=>applyResizeInputs('h'));
+document.getElementById('resizeW').addEventListener('input',()=>applyResizeInputs('w',false));
+document.getElementById('resizeH').addEventListener('input',()=>applyResizeInputs('h',false));
+document.getElementById('resizeW').addEventListener('change',()=>applyResizeInputs('w',true));
+document.getElementById('resizeH').addEventListener('change',()=>applyResizeInputs('h',true));
 document.getElementById('resizeLock').addEventListener('click',e=>{
   resizeLocked=!resizeLocked;
   e.currentTarget.setAttribute('aria-pressed',String(resizeLocked));
@@ -811,30 +1215,100 @@ document.getElementById('textBounds').addEventListener('pointermove',moveTextRes
 document.getElementById('textBounds').addEventListener('pointerup',()=>finishTextResize());
 document.getElementById('textBounds').addEventListener('pointercancel',()=>finishTextResize(true));
 document.getElementById('textBounds').addEventListener('lostpointercapture',()=>finishTextResize(true));
+document.getElementById('editor').addEventListener('contextmenu',event=>{
+  if(event.target.closest('.konvajs-content'))event.preventDefault();
+},true);
 document.getElementById('editor').addEventListener('mousedown',event=>{
-  if(activeTool==='Text'&&ready&&!busy&&event.button===0&&event.target.closest('.konvajs-content')){
+  if(!ready||busy||!event.target.closest('.konvajs-content'))return;
+  // Block right-click / middle-click from drawing annotations (standard desktop editor behavior).
+  if(event.button!==0){
+    event.preventDefault();event.stopImmediatePropagation();
+    if(event.button===2){
+      if(eraseDrag){cancelEraseMarquee();return;}
+      if(textSelection||activeSelectionIds.length){
+        textSelection=null;activeSelectionIds=[];
+        editor.updateState({selectionsIds:[]});paintTextBounds();syncButtons();
+      }
+    }
+    return;
+  }
+  if(activeTool==='Erase'){
+    event.preventDefault();event.stopImmediatePropagation();
+    startEraseMarquee(event);return;
+  }
+  if(activeTool==='Text'){
     const bounds=canvasStage.container().getBoundingClientRect(),point={x:event.clientX-bounds.x,y:event.clientY-bounds.y};
     const hit=canvasStage.getIntersection(point);
     textPointer=null;
     const node=textNodeAtPoint(canvasStage,point);
-    if(node){event.preventDefault();textPointer={x:event.clientX,y:event.clientY,node};return;}
+    if(node){
+      event.preventDefault();
+      const alreadySelected=textSelection===node.id();
+      node.draggable(true);
+      textSelection=node.id();
+      readState().then(st=>{syncDrawingStyle(st);syncButtons();paintTextBounds();});
+      textPointer={x:event.clientX,y:event.clientY,node,alreadySelected};
+      return;
+    }
     if(hit?.attrs.draggable||hit?.findAncestor('Transformer'))return;
     event.preventDefault();event.stopImmediatePropagation();beginText(event);
+    return;
+  }
+  if(drawingTools.has(activeTool)&&canvasStage){
+    const bounds=canvasStage.container().getBoundingClientRect(),point={x:event.clientX-bounds.x,y:event.clientY-bounds.y};
+    const hit=canvasStage.getIntersection(point);
+    if(hit?.attrs.draggable||hit?.findAncestor('Transformer'))return;
+    const ib=window.imageBounds();
+    if(ib&&(event.clientX<ib[0]||event.clientX>ib[0]+ib[2]||event.clientY<ib[1]||event.clientY>ib[1]+ib[3])){
+      event.preventDefault();event.stopImmediatePropagation();
+      if(activeSelectionIds.length){
+        activeSelectionIds=[];editor.updateState({selectionsIds:[]});syncButtons();
+      }
+    }
   }
 },true);
+document.addEventListener('focusin',event=>{
+  if(textSession&&event.target!==textSession.input&&event.target?.closest?.('#editor')){
+    event.stopImmediatePropagation();
+    textSession.input.focus({preventScroll:true});
+  }
+},true);
+window.addEventListener('mousemove',event=>{
+  if(eraseDrag){moveEraseMarquee(event);return;}
+  if(activeTool==='Text'&&!textResize&&canvasStage&&event.target?.closest?.('.konvajs-content')){
+    if(textSession){canvasStage.content.style.cursor='default';return;}
+    const bounds=canvasStage.container().getBoundingClientRect();
+    const hit=textNodeAtPoint(canvasStage,{x:event.clientX-bounds.x,y:event.clientY-bounds.y});
+    if(hit){canvasStage.content.style.cursor='move';return;}
+    const ib=window.imageBounds();
+    const inside=!ib||(event.clientX>=ib[0]&&event.clientX<=ib[0]+ib[2]&&event.clientY>=ib[1]&&event.clientY<=ib[1]+ib[3]);
+    canvasStage.content.style.cursor=inside?'text':'default';
+  }
+},true);
+window.addEventListener('mouseup',event=>{if(eraseDrag&&event.button===0)finishEraseMarquee();},true);
 document.getElementById('editor').addEventListener('mouseup',event=>{
   if(activeTool==='Text'&&textPointer){
-    const moved=Math.hypot(event.clientX-textPointer.x,event.clientY-textPointer.y)>=4;
-    if(!moved)textPointer.node.stopDrag();
+    const {x,y,node,alreadySelected}=textPointer;
+    const moved=Math.hypot(event.clientX-x,event.clientY-y)>=4;
+    if(!moved)node.stopDrag();
     textPointer=null;
-    if(!moved){event.preventDefault();event.stopImmediatePropagation();beginText(event);}
+    if(!moved&&alreadySelected){event.preventDefault();event.stopImmediatePropagation();beginText(event);}
+    else{paintTextBounds();syncButtons();}
   }
 },true);
 document.getElementById('editor').addEventListener('dblclick',event=>{
-  if(activeTool==='Text'&&event.target.closest('.konvajs-content'))event.stopImmediatePropagation();
+  if(activeTool==='Text'&&event.target.closest('.konvajs-content')){
+    event.stopImmediatePropagation();
+    const bounds=canvasStage.container().getBoundingClientRect(),point={x:event.clientX-bounds.x,y:event.clientY-bounds.y};
+    const node=textNodeAtPoint(canvasStage,point);
+    if(node)beginText(event);
+  }
 },true);
 document.addEventListener('keydown',event=>{
   if(busy){event.preventDefault();event.stopImmediatePropagation();return;}
+  if(eraseDrag&&event.key==='Escape'){
+    event.preventDefault();event.stopImmediatePropagation();cancelEraseMarquee();return;
+  }
   if(textResize&&event.key==='Escape'){
     event.preventDefault();event.stopImmediatePropagation();finishTextResize(true);return;
   }
@@ -928,6 +1402,9 @@ document.addEventListener('keydown',event=>{
   if(key==='c'&&event.shiftKey)action='copy';
   if(action){event.preventDefault();event.stopImmediatePropagation();window.submit(action);}
 },true);
+window.addEventListener('mouseup',endRotateCursor,true);
+window.addEventListener('touchend',endRotateCursor,true);
+window.addEventListener('blur',()=>{endRotateCursor();cancelEraseMarquee();});
 window.addEventListener('resize',()=>{requestAnimationFrame(()=>{repositionTextInput();paintTextBounds();refreshZoom();requestAnimationFrame(()=>{repositionTextInput();paintTextBounds();refreshZoom();});});});
 window.addEventListener('error',event=>send({action:'error',message:'图片编辑器加载失败，请关闭后重试。',detail:String(event.error?.stack||event.message)}));
 window.addEventListener('unhandledrejection',event=>send({action:'error',message:'无法打开这张图片，请关闭后重试。',detail:String(event.reason?.stack||event.reason)}));

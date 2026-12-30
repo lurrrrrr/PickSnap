@@ -64,15 +64,18 @@ namespace ScreenLine
             LightTheme.CenterOnPointerScreen(this); Topmost = false; ShowInTaskbar = true;
             FontFamily = LightTheme.UiFont; Background = LightTheme.Brush("#FFFFFF"); Foreground = LightTheme.Brush("#283343");
             LightTheme.Polish(this);
-            var body = new Grid { Margin = new Thickness(24) }; body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); body.RowDefinitions.Add(new RowDefinition()); body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var heading = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
-            heading.Children.Add(new TextBlock { Text = isNew ? "新建文字" : "文字详情", FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            if (onSave != null) heading.Children.Add(new TextBlock { Text = "可直接编辑，自动保存", FontSize = 12, Foreground = LightTheme.Brush("#65717F"), Margin = new Thickness(12, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            var body = new Grid(); body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); body.RowDefinitions.Add(new RowDefinition()); body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var heading = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 18, 24, 14) };
+            heading.Children.Add(new TextBlock { Text = isNew ? "新建文字" : "文字详情", FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = LightTheme.Brush("#1F2937"), VerticalAlignment = VerticalAlignment.Center });
+            if (onSave != null) heading.Children.Add(new TextBlock { Text = "可直接编辑，自动保存", FontSize = 12, Foreground = LightTheme.Brush("#667085"), Margin = new Thickness(12, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             body.Children.Add(heading);
-            FullText = new TextBox { Text = initial, IsReadOnly = onSave == null, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12, 10, 12, 10), FontSize = 14, Background = LightTheme.Brush("#F5F7FA"), Foreground = Foreground, BorderBrush = LightTheme.Brush("#DCE2EA"), UndoLimit = 64, UseLayoutRounding = false, SnapsToDevicePixels = false };
+            FullText = new TextBox { Text = initial, IsReadOnly = onSave == null, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(24, 0, 24, 16), Padding = new Thickness(16, 13, 16, 13), FontSize = 14, Background = LightTheme.Brush("#F9FAFB"), Foreground = Foreground, BorderBrush = LightTheme.Brush("#ECEEF2"), UndoLimit = 64, UseLayoutRounding = false, SnapsToDevicePixels = false };
             FullText.Style = LightTheme.FieldStyle;
+            FullText.GotKeyboardFocus += delegate { FullText.Background = LightTheme.Brush("#FFFFFF"); };
+            FullText.LostKeyboardFocus += delegate { FullText.Background = LightTheme.Brush("#F9FAFB"); };
             FullText.SpellCheck.IsEnabled = false;
             System.Windows.Media.TextOptions.SetTextFormattingMode(FullText, System.Windows.Media.TextFormattingMode.Ideal);
+            System.Windows.Media.TextOptions.SetTextRenderingMode(FullText, System.Windows.Media.TextRenderingMode.Grayscale);
             Loaded += delegate
             {
                 FullText.Focus();
@@ -80,14 +83,15 @@ namespace ScreenLine
                 else { FullText.Select(0, 0); FullText.ScrollToHome(); }
             };
             System.Windows.Automation.AutomationProperties.SetName(FullText, "完整文字内容"); Grid.SetRow(FullText, 1); body.Children.Add(FullText);
-            var footer = new Grid { Margin = new Thickness(0, 14, 0, 0) };
-            var summary = SummaryText = new TextBlock { Text = initial.Length + " 字符 · " + (onSave != null ? "已自动保存 · Ctrl+S 保存" : "可选择文字复制"), Foreground = LightTheme.Brush("#65717F"), VerticalAlignment = VerticalAlignment.Center };
+            var footer = new Grid();
+            var summary = SummaryText = new TextBlock { Text = initial.Length + " 字符 · " + (onSave != null ? "已自动保存 · Ctrl+S 保存" : "可选择文字复制"), FontSize = 12, Foreground = LightTheme.Brush("#667085"), VerticalAlignment = VerticalAlignment.Center };
             footer.Children.Add(summary);
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var copy = LightTheme.Button(onSave != null ? "复制" : "复制全文", delegate { }, onSave != null ? null : "primary");
             actions.Children.Add(copy);
             string savedText = initial;
             bool saveFailed = false;
+            bool closeWarned = false;
             var autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
             Func<bool> commit = delegate
             {
@@ -97,6 +101,7 @@ namespace ScreenLine
                 if (string.IsNullOrWhiteSpace(current))
                 {
                     saveFailed = false;
+                    closeWarned = false;
                     summary.Foreground = LightTheme.Brush("#65717F");
                     summary.Text = isNew ? "0 字符 · 输入内容后自动保存 · Ctrl+S 保存" : "内容为空，未覆盖原便签（删除请回到信封列表）";
                     return true;
@@ -108,12 +113,13 @@ namespace ScreenLine
                     {
                         savedText = current;
                         saveFailed = false;
+                        closeWarned = false;
                         summary.Foreground = LightTheme.Brush("#65717F");
                         summary.Text = current.Length + " 字符 · 已自动保存 · Ctrl+S 保存";
                         return true;
                     }
                     saveFailed = true;
-                    summary.Foreground = LightTheme.Brush("#B74E4A");
+                    summary.Foreground = LightTheme.Brush("#C14B47");
                     summary.Text = "原便签已被移除或超出保留上限，当前修改未保存（可点击「复制」带走）";
                     return false;
                 }
@@ -121,7 +127,7 @@ namespace ScreenLine
                 {
                     if (store != null) store.Log(error);
                     saveFailed = true;
-                    summary.Foreground = LightTheme.Brush("#B74E4A");
+                    summary.Foreground = LightTheme.Brush("#C14B47");
                     summary.Text = "保存未完成，请重试或点击「复制」带走";
                     return false;
                 }
@@ -149,17 +155,19 @@ namespace ScreenLine
             };
             FullText.TextChanged += delegate
             {
+                closeWarned = false;
                 summaryTimer.Stop(); summaryTimer.Start();
                 if (onSave != null) { autoSaveTimer.Stop(); autoSaveTimer.Start(); }
             };
             Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
                 if (skipCommit) return;
-                bool wasFailed = saveFailed;
-                if (!commit() && !wasFailed)
+                if (!commit() && !closeWarned)
                 {
+                    closeWarned = true;
                     e.Cancel = true;
-                    summary.Text = "原便签已不在列表中，未保存（请先点「复制」带走，再次关闭将放弃）";
+                    summary.Foreground = LightTheme.Brush("#C14B47");
+                    summary.Text = "当前修改未保存，请先点「复制」带走或「保存」重试（再次关闭将放弃）";
                 }
             };
             var copyReset = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -185,7 +193,9 @@ namespace ScreenLine
                 finally { copy.IsEnabled = !string.IsNullOrWhiteSpace(FullText.Text); }
             };
             copy.Click += delegate { copyAll(); };
-            footer.Children.Add(actions); Grid.SetRow(footer, 2); body.Children.Add(footer); Content = body;
+            footer.Children.Add(actions);
+            var footerBar = new Border { Background = LightTheme.Brush("#F9FAFC"), BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 12, 24, 12), Child = footer };
+            Grid.SetRow(footerBar, 2); body.Children.Add(footerBar); Content = body;
             PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Key == Key.Escape) { e.Handled = true; Close(); }

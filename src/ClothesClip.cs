@@ -93,6 +93,15 @@ namespace ScreenLine
             back.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-5, TimeSpan.FromSeconds(0.10)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
 
+        // 图片落上绳子时夹口轻夹一下再回正，纯 WPF 合成动画，无额外定时器或内存占用。
+        public void Pinch()
+        {
+            if (opened) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            front.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(4, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+            back.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-3, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+        }
+
         public void Reset()
         {
             opened = false;
