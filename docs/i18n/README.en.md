@@ -1,6 +1,6 @@
 # PickSnap
 
-**Keep screenshots on a clothesline at the top of your Windows desktop. Save copied text in an envelope.**
+**Keep screenshots on a clothesline at the top of your Windows desktop, and save copied text in an envelope**
 
 [Download](https://github.com/lurrrrrr/PickSnap/releases/latest) · [简体中文](../../README.md)
 
@@ -14,15 +14,15 @@ Drag clips freely along the rope to arrange spacing (saved automatically), and s
 
 ### Desktop pinning and the image basket
 
-Click any clip to pin the image on top of your desktop (drag to move, wheel to zoom, `Ctrl+wheel` for opacity, right-click for Copy / OCR / Edit / Return), then click its thumbtack to fly it back. Use the basket to preview, take hanging items off the rope, or hang pending items back together.
+Click any clip to pin the image on top of your desktop (drag to move, wheel to zoom, `Ctrl+wheel` for opacity, right-click for Copy / Extract text / Edit / Return), then click its thumbtack to fly it back. Use the basket to preview, take hanging items off the rope, or hang pending items back together.
 
 <img src="../assets/pin-and-basket.gif" width="760" alt="Desktop pinning with opacity control and image basket">
 
-### Lightweight offline OCR and text envelope
+### Text recognition and text envelope
 
-Extract text with built-in Windows offline OCR from right-click menus, the editor toolbar, or region capture. Save notes to the text envelope to pin favorites, create/edit notes with auto-save, search, and undo deletions.
+Extract text directly from any image via right-click menus, the editor toolbar, or region capture (powered locally by Windows). Save notes to the text envelope to pin favorites, create/edit notes with auto-save, search, and undo deletions.
 
-<img src="../assets/text-and-ocr.gif" width="760" alt="Offline OCR and editable text envelope with pinned notes">
+<img src="../assets/text-and-ocr.gif" width="760" alt="Text recognition and editable text envelope with pinned notes">
 
 ## Get started
 
@@ -35,9 +35,9 @@ Requires Windows 10/11 x64 and .NET Framework 4.8. The built-in image editor nee
 | Feature | Usage |
 | --- | --- |
 | Show / hide rope | `Ctrl+Alt+T`, tray icon, or move pointer to the top edge |
-| Region capture | `Ctrl+Alt+S`; `Enter` finishes, `Esc` cancels; includes one-click OCR and Pin |
+| Region capture | `Ctrl+Alt+S`; `Enter` finishes, `Esc` cancels; includes one-click text recognition and Pin |
 | Edit an image | Hold an image or choose Edit; supports crop, rotate, flip, color/filters, annotations, mosaic/blur redaction, area erase, 1:1 view, and `Ctrl+C`/`Ctrl+V`/`Delete` |
-| Offline OCR | Right-click an image, capture toolbar, or editor toolbar to extract text and copy or save to the envelope |
+| Extract text | Right-click an image, capture toolbar, or editor toolbar to extract text and copy or save to the envelope |
 | Collection | Separate image and text switches in the tray and settings |
 | Appearance | Five rope themes; light, dark, or system colors; multi-display support |
 

@@ -1,6 +1,6 @@
 <p align="center"><img src="src/assets/PickSnap.png" width="76" alt="PickSnap"></p>
 <h1 align="center">PickSnap</h1>
-<p align="center"><strong>把截图挂在屏幕顶边，把零散的文字收进信封。</strong><br>一个轻量的 Windows 剪贴展示工具，用来随手复制、拖放和对照。</p>
+<p align="center"><strong>把截图挂在屏幕顶边，把零散的文字收进信封</strong><br>一个轻量的 Windows 剪贴展示工具，用来随手复制、拖放和对照</p>
 <p align="center">
   <a href="https://github.com/lurrrrrr/PickSnap/releases/latest">下载最新版</a> ·
   <a href="#快速开始">快速开始</a>
@@ -28,13 +28,13 @@
 
 <img src="docs/assets/pin-and-basket.gif" width="760" alt="桌面贴图、调透明度、挂回与图片篮子取下/挂回">
 
-### 离线识别文字（OCR）与文字信封
+### 识别文字与文字信封
 
-右键图片、区域截图工具栏或图片编辑器顶栏点击「识别文字」，调用 Windows 内置离线引擎提取文字，一键复制或存入文字信封。
+右键图片、区域截图工具栏或图片编辑器顶栏点击「识别文字」，即可直接提取图片中的文字，一键复制或存入文字信封。
 
 开启「收集文字」后自动保存剪贴板文字，支持新建便签、置顶常驻、编辑自动保存、搜索、多选删除及撤销重做。
 
-<img src="docs/assets/text-and-ocr.gif" width="760" alt="离线识别文字与文字信封置顶、新建、编辑、搜索">
+<img src="docs/assets/text-and-ocr.gif" width="760" alt="识别文字与文字信封置顶、新建、编辑、搜索">
 
 
 ## 更多功能
@@ -51,24 +51,24 @@
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/lurrrrrr/PickSnap/releases/latest) 下载 `PickSnap-2.1.6-windows-x64.zip`，**完整解压**。
-2. 双击 `Install.cmd`，自动安装到 `%LOCALAPPDATA%\Programs\PickSnap` 并创建桌面快捷方式（无需管理员权限）。
-3. 截一张图，将鼠标移到屏幕顶边，单击图片即可复制使用。
+1. 从 [Releases](https://github.com/lurrrrrr/PickSnap/releases/latest) 下载 `PickSnap-2.1.6-windows-x64.zip`，**完整解压**
+2. 双击 `Install.cmd`，自动安装到 `%LOCALAPPDATA%\Programs\PickSnap` 并创建桌面快捷方式（无需管理员权限）
+3. 截一张图，将鼠标移到屏幕顶边，单击图片即可复制使用
 
-**运行环境：** Windows 10 / 11 x64、.NET Framework 4.8。内置图片编辑器需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)（区域截图自带标注不依赖 WebView2）。
+**运行环境：** Windows 10 / 11 x64、.NET Framework 4.8；内置图片编辑器需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)（区域截图自带标注不依赖 WebView2）
 
 ## 收集、保留和清理
 
-- **自动收集**：开启图片收集后，系统截图和复制的图片会自动上绳；使用 Windows 自带截图工具编辑并复制后，会自动更新原卡片。文字收集可按需单独开启。
-- **放进篮子**：只取消绳上展示，不删除文件。绳子满时较早的图片会自动退回篮子。
-- **移到回收站**：将 PickSnap 保存的图片副本移入 Windows 回收站并移除记录。
-- **七天旧图清理**：默认开启，超过七天未修改的收集副本会自动移入回收站。需要长期保存的图片请关闭该开关或另存副本。
-- **文字保留**：最多保存 100 条（最多可置顶 50 条常驻便签），支持撤销与重做删除。
+- **自动收集**：开启图片收集后，系统截图和复制的图片会自动上绳；使用 Windows 自带截图工具编辑并复制后，会自动更新原卡片；文字收集可按需单独开启
+- **放进篮子**：只取消绳上展示，不删除文件；绳子满时较早的图片会自动退回篮子
+- **移到回收站**：将 PickSnap 保存的图片副本移入 Windows 回收站并移除记录
+- **七天旧图清理**：默认开启，超过七天未修改的收集副本会自动移入回收站；需要长期保存的图片请关闭该开关或另存副本
+- **文字保留**：最多保存 100 条（最多可置顶 50 条常驻便签），支持撤销与重做删除
 
 ## 更新与卸载
 
-- **更新**：在「设置 → 更新与卸载」中检查新版本，点击「更新并重启」即可自动下载安装，原有图片、文字与设置全部保留。
-- **卸载**：可在同一页面或 Windows 应用列表中卸载；默认保留图片、文字与设置以便重装恢复，勾选删除数据后会彻底清除。
+- **更新**：在「设置 → 更新与卸载」中检查新版本，点击「更新并重启」即可自动下载安装，原有图片、文字与设置全部保留
+- **卸载**：可在同一页面或 Windows 应用列表中卸载；默认保留图片、文字与设置以便重装恢复，勾选删除数据后会彻底清除
 
 ## 数据与隐私
 
