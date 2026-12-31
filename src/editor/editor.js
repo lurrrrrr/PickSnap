@@ -10,6 +10,9 @@ const textStyle={fontFamily:'Microsoft YaHei',fontSize:24,fontStyle:'normal',fil
   letterSpacing:0,align:'left',opacity:1,shadowOffsetX:0,shadowOffsetY:0,shadowBlur:0,shadowColor:'#000000',shadowOpacity:1};
 let textSession,textSelection,textPointer,canvasStage,textRequest=0,textCommit=Promise.resolve();
 let textResize,textBoundsFrame,eraseDrag=null,erasePreviewFrame=null,erasePreviewMap=new Map();
+const mosaicStyle={mode:'brush',effect:'pixelate',size:2};
+const mosaicPresets={1:{block:5,blur:5,brush:12},2:{block:8,blur:8,brush:22},3:{block:13,blur:13,brush:36}};
+let mosaicSourceCache=null,mosaicDrag=null,mosaicPointerDown=false,mosaicStartSeq=0,mosaicCommit=Promise.resolve();
 let toolSession,ocrBusy=false;
 const operationTools={Crop:'裁剪',Rotate:'旋转',Resize:'调整尺寸',Brightness:'调色',Filters:'滤镜',Image:'插入图片'};
 const operationFields=['annotations','adjustments','resize','finetunes','finetunesProps','filter',
@@ -19,12 +22,13 @@ const stateKey=state=>JSON.stringify([state.annotations,state.adjustments,state.
 const send=message=>window.chrome.webview.postMessage(message);
 const showStatus=(text,error=false)=>{clearTimeout(statusTimer);status.textContent=text;status.classList.toggle('error',error);};
 const flashStatus=text=>{showStatus(text);statusTimer=setTimeout(()=>{if(status.textContent===text)showStatus('');},1800);};
-const toolTabs={Pen:'Annotate',Arrow:'Annotate',Text:'Annotate',Erase:'Annotate',Rect:'Annotate',Ellipse:'Annotate',Polygon:'Annotate',Line:'Annotate',Image:'Annotate',Crop:'Adjust',Rotate:'Adjust',Resize:'Resize',Brightness:'Finetune',Filters:'Filters'};
+const toolTabs={Pen:'Annotate',Arrow:'Annotate',Text:'Annotate',Mosaic:'Annotate',Erase:'Annotate',Rect:'Annotate',Ellipse:'Annotate',Polygon:'Annotate',Line:'Annotate',Image:'Annotate',Crop:'Adjust',Rotate:'Adjust',Resize:'Resize',Brightness:'Finetune',Filters:'Filters'};
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const clickNative=selector=>document.querySelector(selector)?.click();
 const readState=()=>new Promise(resolve=>editor.updateState(state=>{resolve(state);return {};}));
 async function changeHistory(redo){
   await finishText();
+  await mosaicCommit;
   textSelection=null;
   clickNative(redo?'.FIE_topbar-redo-button':'.FIE_topbar-undo-button');
 }
@@ -33,17 +37,18 @@ function syncButtons(){
   buttons.forEach(button=>button.disabled=busy||!ready);
   document.getElementById('undo').disabled=busy||!ready||!history.hasUndo;
   document.getElementById('redo').disabled=busy||!ready||!history.hasRedo;
-  document.getElementById('style').disabled=busy||!ready||activeTool==='Text'||document.body.dataset.mode!=='annotate';
+  document.getElementById('style').disabled=busy||!ready||activeTool==='Text'||activeTool==='Mosaic'||document.body.dataset.mode!=='annotate';
   document.body.dataset.drawing=String(drawingTools.has(activeTool));
   document.body.dataset.text=String(activeTool==='Text');
   document.body.dataset.imageTool=String(activeTool==='Image');
   const inAnnotate=drawingTools.has(activeTool)||activeTool==='Text';
   document.getElementById('drawingStyle').hidden=!inAnnotate||!!toolSession;
+  document.getElementById('mosaicStyle').hidden=activeTool!=='Mosaic'||!!toolSession;
   const showAdvanced=document.body.dataset.options==='true'&&drawingTools.has(activeTool)&&!toolSession;
   document.getElementById('advancedStyleBar').hidden=!showAdvanced;
   document.getElementById('fillControl').hidden=!fillTools.has(activeTool);
   document.getElementById('radiusControl').hidden=activeTool!=='Rect';
-  document.getElementById('subToolbar').hidden=document.getElementById('drawingStyle').hidden&&document.getElementById('toolNavigation').hidden;
+  document.getElementById('subToolbar').hidden=document.getElementById('drawingStyle').hidden&&document.getElementById('mosaicStyle').hidden&&document.getElementById('toolNavigation').hidden;
   document.querySelector('.preset-widths').hidden=activeTool==='Text';
   document.querySelector('.text-style').hidden=activeTool!=='Text';
   const hasSelection=!!(textSelection||activeSelectionIds.length>0);
@@ -572,6 +577,21 @@ function annotationHitsRect(node,ann,x1,y1,x2,y2){
     }
   }
   if(name==='Rect'||name==='Text'||name==='Image'){
+    if(name==='Image'&&Array.isArray(ann?._mosaicPoints)&&ann._mosaicPoints.length>=2){
+      const mPad=Math.max(3,((ann._mosaicBrush||24)*absScale)/2);
+      const pts=ann._mosaicPoints;
+      if(pts.length===2){
+        const p=tf.point({x:pts[0],y:pts[1]});
+        return p.x>=x1-mPad&&p.x<=x2+mPad&&p.y>=y1-mPad&&p.y<=y2+mPad;
+      }
+      let prev=tf.point({x:pts[0],y:pts[1]});
+      for(let i=2;i<pts.length;i+=2){
+        const cur=tf.point({x:pts[i],y:pts[i+1]});
+        if(segHitsRect(prev.x,prev.y,cur.x,cur.y,x1-mPad,y1-mPad,x2+mPad,y2+mPad))return true;
+        prev=cur;
+      }
+      return false;
+    }
     const w=node.width?.()||0,h=node.height?.()||0;
     if(w>0&&h>0){
       const rawR=name==='Rect'?(typeof node.cornerRadius==='function'?node.cornerRadius():(ann?.cornerRadius||0)):0;
@@ -778,6 +798,366 @@ async function nudgeSelectedAnnotations(dx,dy){
   editor.updateState({annotations:nextAnnotations,isDesignState:true});
   await nextFrame();paintTextBounds();
 }
+function hideMosaicCursor(){
+  const el=document.getElementById('mosaicBrushCursor');
+  if(el)el.hidden=true;
+}
+function updateMosaicCursor(event){
+  const el=document.getElementById('mosaicBrushCursor');
+  if(!el)return;
+  if(activeTool!=='Mosaic'||mosaicStyle.mode!=='brush'||!canvasStage||!ready||busy){
+    el.hidden=true;return;
+  }
+  const overCanvas=Boolean(mosaicDrag||event.target?.closest?.('.konvajs-content'));
+  if(!overCanvas){el.hidden=true;return;}
+  const ib=window.imageBounds();
+  const inside=Boolean(mosaicDrag||!ib||(event.clientX>=ib[0]&&event.clientX<=ib[0]+ib[2]&&event.clientY>=ib[1]&&event.clientY<=ib[1]+ib[3]));
+  if(!inside){
+    el.hidden=true;
+    if(canvasStage.content)canvasStage.content.style.cursor='default';
+    return;
+  }
+  const layer=canvasStage.findOne('#FIE_design-layer');
+  const scale=Math.abs(layer?.getAbsoluteScale?.().x||canvasStage.scaleX()||1);
+  const dia=Math.max(8,Math.round((mosaicPresets[mosaicStyle.size]?.brush||22)*scale));
+  el.style.width=dia+'px';el.style.height=dia+'px';
+  el.style.left=event.clientX+'px';el.style.top=event.clientY+'px';
+  el.hidden=false;
+  if(canvasStage.content)canvasStage.content.style.cursor='none';
+}
+function getMosaicSource(state){
+  const sw=state?.shownImageDimensions?.width,sh=state?.shownImageDimensions?.height,orig=state?.originalImage;
+  if(!(sw>0&&sh>0&&orig))return null;
+  const flipX=Boolean(state.adjustments?.isFlippedX),flipY=Boolean(state.adjustments?.isFlippedY);
+  const preset=mosaicPresets[mosaicStyle.size]||mosaicPresets[2];
+  const effect=mosaicStyle.effect;
+  const filterKey=typeof state.filter==='function'?(state.filter.name||state.filter.toString()):String(state.filter||'');
+  const finetunesKey=Array.isArray(state.finetunes)?state.finetunes.map(f=>typeof f==='function'?(f.name||f.toString()):String(f)).join(','):'';
+  const key=[effect,mosaicStyle.size,Math.round(sw),Math.round(sh),flipX?1:0,flipY?1:0,filterKey,finetunesKey,JSON.stringify(state.finetunesProps||{})].join('|');
+  if(mosaicSourceCache&&mosaicSourceCache.key===key)return mosaicSourceCache;
+  const natScale=Math.max((orig.width||sw)/sw,(orig.height||sh)/sh,1);
+  const maxDimScale=(effect==='pixelate'?2600:2400)/Math.max(sw,sh);
+  const resScale=effect==='pixelate'?Math.max(1,Math.min(2.5,Math.max(2,natScale),maxDimScale)):Math.max(1,Math.min(2,natScale,maxDimScale));
+  const cw=Math.max(2,Math.round(sw*resScale)),ch=Math.max(2,Math.round(sh*resScale));
+  const baseNode=canvasStage?.findOne('#FIE_original-image');
+  const cachedBase=baseNode?.isCached?.()&&(baseNode._getCachedSceneCanvas?.()?._canvas||baseNode._cache?.get?.('canvas')?.filter?._canvas||baseNode._cache?.get?.('canvas')?.scene?._canvas);
+  const baseImg=cachedBase||orig;
+  const srcCanvas=document.createElement('canvas');
+  srcCanvas.width=cw;srcCanvas.height=ch;
+  const sctx=srcCanvas.getContext('2d');
+  if(effect==='blur'){
+    const blurPx=Math.max(2,Math.round(preset.blur*resScale));
+    const pad=blurPx*2;
+    const tmp=document.createElement('canvas');
+    tmp.width=cw+pad*2;tmp.height=ch+pad*2;
+    const tctx=tmp.getContext('2d');
+    tctx.save();
+    if(flipX||flipY){tctx.translate(flipX?tmp.width:0,flipY?tmp.height:0);tctx.scale(flipX?-1:1,flipY?-1:1);}
+    tctx.drawImage(baseImg,pad,pad,cw,ch);
+    tctx.restore();
+    // Extend only the 1px outer edges into pad so blur never pulls transparent borders inward or pollutes interior PNG alpha.
+    tctx.drawImage(tmp,pad,pad,cw,1,pad,0,cw,pad);
+    tctx.drawImage(tmp,pad,pad+ch-1,cw,1,pad,pad+ch,cw,pad);
+    tctx.drawImage(tmp,pad,0,1,tmp.height,0,0,pad,tmp.height);
+    tctx.drawImage(tmp,pad+cw-1,0,1,tmp.height,pad+cw,0,pad,tmp.height);
+    sctx.filter='blur('+blurPx+'px)';
+    sctx.drawImage(tmp,-pad,-pad);
+    sctx.filter='none';
+    mosaicSourceCache={key,effect,canvas:srcCanvas,sw,sh,cw,ch,resScale};
+    return mosaicSourceCache;
+  }
+  const tileCss=Math.max(3,Math.min(preset.block,Math.floor(Math.min(sw,sh)/6)||3));
+  const cols=Math.max(2,Math.round(sw/tileCss));
+  const rows=Math.max(2,Math.round(sh/tileCss));
+  const sampleScale=Math.min(1,1200/Math.max(cw,ch));
+  const ww=Math.max(cols*4,Math.round(cw*sampleScale));
+  const wh=Math.max(rows*4,Math.round(ch*sampleScale));
+  const work=document.createElement('canvas');
+  work.width=ww;work.height=wh;
+  const wctx=work.getContext('2d',{willReadFrequently:true});
+  wctx.imageSmoothingEnabled=true;
+  wctx.save();
+  if(flipX||flipY){wctx.translate(flipX?ww:0,flipY?wh:0);wctx.scale(flipX?-1:1,flipY?-1:1);}
+  wctx.drawImage(baseImg,0,0,ww,wh);
+  wctx.restore();
+  const data=wctx.getImageData(0,0,ww,wh).data;
+  const tileColors=new Array(cols*rows);
+  const sr=new Float32Array(16),sg=new Float32Array(16),sb=new Float32Array(16),sa=new Float32Array(16),sl=new Float32Array(16);
+  for(let r=0;r<rows;r++){
+    const wy0=(r*wh)/rows,wy1=((r+1)*wh)/rows;
+    const ty0=Math.round((r*ch)/rows),ty1=Math.round(((r+1)*ch)/rows);
+    for(let c=0;c<cols;c++){
+      const wx0=(c*ww)/cols,wx1=((c+1)*ww)/cols;
+      let sumL=0,sumA=0,alphaWeight=0,k=0;
+      for(let sy=0;sy<4;sy++){
+        const py=Math.min(wh-1,Math.floor(wy0+((sy+0.5)/4)*(wy1-wy0)));
+        const rowOff=py*ww*4;
+        for(let sx=0;sx<4;sx++){
+          const px=Math.min(ww-1,Math.floor(wx0+((sx+0.5)/4)*(wx1-wx0)));
+          const off=rowOff+px*4;
+          const R=data[off],G=data[off+1],B=data[off+2],A=data[off+3];
+          const L=0.299*R+0.587*G+0.114*B;
+          sr[k]=R;sg[k]=G;sb[k]=B;sa[k]=A;sl[k]=L;
+          sumA+=A;
+          if(A>0){sumL+=L*A;alphaWeight+=A;}
+          k++;
+        }
+      }
+      const avgA=sumA/16;
+      if(avgA<4||alphaWeight<=0){
+        tileColors[r*cols+c]=null;
+        continue;
+      }
+      const meanL=sumL/alphaWeight;
+      let wr=0,wg=0,wb=0,wt=0;
+      for(let i=0;i<16;i++){
+        if(sa[i]===0)continue;
+        const w=(sa[i]/255)*(1+4.5*Math.abs(sl[i]-meanL)/255);
+        wr+=sr[i]*w;wg+=sg[i]*w;wb+=sb[i]*w;wt+=w;
+      }
+      const R=Math.round(wr/wt),G=Math.round(wg/wt),B=Math.round(wb/wt);
+      const color=avgA>=252?('rgb('+R+','+G+','+B+')'):('rgba('+R+','+G+','+B+','+(avgA/255).toFixed(3)+')');
+      tileColors[r*cols+c]=color;
+      const tx0=Math.round((c*cw)/cols),tx1=Math.round(((c+1)*cw)/cols);
+      sctx.fillStyle=color;
+      sctx.fillRect(tx0,ty0,tx1-tx0,ty1-ty0);
+    }
+  }
+  mosaicSourceCache={key,effect,canvas:srcCanvas,sw,sh,cw,ch,resScale,cols,rows,tileColors};
+  return mosaicSourceCache;
+}
+function clientToImageLocal(event,layer,sw,sh){
+  const bounds=canvasStage.container().getBoundingClientRect();
+  const stagePt={x:event.clientX-bounds.x,y:event.clientY-bounds.y};
+  const pt=layer.getAbsoluteTransform().copy().invert().point(stagePt);
+  return {x:Math.max(0,Math.min(sw,pt.x)),y:Math.max(0,Math.min(sh,pt.y))};
+}
+function paintMosaicBrushSegment(drag,fromPt,toPt){
+  const {previewCtx,source,brushDia,resScale,cw,ch}=drag;
+  if(source.effect==='pixelate'){
+    const {cols,rows,tileColors,sw,sh}=source;
+    const tw=sw/cols,th=sh/rows;
+    const r=Math.max(brushDia/2,Math.max(tw,th)*0.55);
+    const rSq=r*r;
+    const dx=toPt.x-fromPt.x,dy=toPt.y-fromPt.y,lenSq=dx*dx+dy*dy;
+    const cMin=Math.max(0,Math.floor((Math.min(fromPt.x,toPt.x)-r)/tw));
+    const cMax=Math.min(cols-1,Math.floor((Math.max(fromPt.x,toPt.x)+r)/tw));
+    const rMin=Math.max(0,Math.floor((Math.min(fromPt.y,toPt.y)-r)/th));
+    const rMax=Math.min(rows-1,Math.floor((Math.max(fromPt.y,toPt.y)+r)/th));
+    const tapC=Math.max(0,Math.min(cols-1,Math.floor(fromPt.x/tw)));
+    const tapR=Math.max(0,Math.min(rows-1,Math.floor(fromPt.y/th)));
+    let changed=false;
+    for(let row=rMin;row<=rMax;row++){
+      const cy=(row+0.5)*th;
+      for(let c=cMin;c<=cMax;c++){
+        const idx=row*cols+c;
+        if(drag.paintedTiles[idx])continue;
+        let hit=lenSq<1e-3&&c===tapC&&row===tapR;
+        if(!hit){
+          const cx=(c+0.5)*tw;
+          const t=lenSq>0?Math.max(0,Math.min(1,((cx-fromPt.x)*dx+(cy-fromPt.y)*dy)/lenSq)):0;
+          const px=fromPt.x+t*dx,py=fromPt.y+t*dy;
+          hit=(cx-px)*(cx-px)+(cy-py)*(cy-py)<=rSq;
+        }
+        if(!hit)continue;
+        drag.paintedTiles[idx]=1;
+        const color=tileColors[idx];
+        if(!color)continue;
+        const tx0=Math.round((c*cw)/cols),tx1=Math.round(((c+1)*cw)/cols);
+        const ty0=Math.round((row*ch)/rows),ty1=Math.round(((row+1)*ch)/rows);
+        previewCtx.fillStyle=color;
+        previewCtx.fillRect(tx0,ty0,tx1-tx0,ty1-ty0);
+        if(c<drag.tileMinC)drag.tileMinC=c;
+        if(c>drag.tileMaxC)drag.tileMaxC=c;
+        if(row<drag.tileMinR)drag.tileMinR=row;
+        if(row>drag.tileMaxR)drag.tileMaxR=row;
+        changed=true;
+      }
+    }
+    if(changed)drag.layer.batchDraw();
+    return;
+  }
+  const {maskCtx}=drag;
+  const r=(brushDia/2)*resScale;
+  const ax=fromPt.x*resScale,ay=fromPt.y*resScale,bx=toPt.x*resScale,by=toPt.y*resScale;
+  maskCtx.lineCap='round';maskCtx.lineJoin='round';maskCtx.lineWidth=brushDia*resScale;
+  maskCtx.strokeStyle='#000';
+  maskCtx.beginPath();maskCtx.moveTo(ax,ay);maskCtx.lineTo(bx,by);maskCtx.stroke();
+  const dx=Math.max(0,Math.floor(Math.min(ax,bx)-r-2));
+  const dy=Math.max(0,Math.floor(Math.min(ay,by)-r-2));
+  const dx2=Math.min(cw,Math.ceil(Math.max(ax,bx)+r+2));
+  const dy2=Math.min(ch,Math.ceil(Math.max(ay,by)+r+2));
+  const dw=dx2-dx,dh=dy2-dy;
+  if(dw<=0||dh<=0)return;
+  previewCtx.save();
+  previewCtx.beginPath();previewCtx.rect(dx,dy,dw,dh);previewCtx.clip();
+  previewCtx.clearRect(dx,dy,dw,dh);
+  previewCtx.drawImage(drag.maskCanvas,dx,dy,dw,dh,dx,dy,dw,dh);
+  previewCtx.globalCompositeOperation='source-in';
+  previewCtx.drawImage(source.canvas,dx,dy,dw,dh,dx,dy,dw,dh);
+  previewCtx.restore();
+  drag.layer.batchDraw();
+}
+function paintMosaicBoxPreview(drag,endPt){
+  const {startPt,previewCtx,source,resScale,cw,ch}=drag;
+  previewCtx.clearRect(0,0,cw,ch);
+  const x1=Math.min(startPt.x,endPt.x),y1=Math.min(startPt.y,endPt.y);
+  const x2=Math.max(startPt.x,endPt.x),y2=Math.max(startPt.y,endPt.y);
+  const sx=Math.floor(x1*resScale),sy=Math.floor(y1*resScale);
+  const sw=Math.ceil((x2-x1)*resScale),sh=Math.ceil((y2-y1)*resScale);
+  if(sw>1&&sh>1){
+    previewCtx.imageSmoothingEnabled=source.effect==='blur';
+    previewCtx.drawImage(source.canvas,sx,sy,sw,sh,sx,sy,sw,sh);
+    previewCtx.save();
+    previewCtx.strokeStyle='#3b6eb5';
+    previewCtx.lineWidth=Math.max(1.5,1.5*resScale);
+    previewCtx.setLineDash([5*resScale,4*resScale]);
+    previewCtx.strokeRect(sx+0.5,sy+0.5,Math.max(1,sw-1),Math.max(1,sh-1));
+    previewCtx.restore();
+  }
+  drag.layer.batchDraw();
+}
+function cancelMosaicDrag(){
+  mosaicStartSeq++;
+  mosaicPointerDown=false;
+  if(!mosaicDrag)return;
+  const drag=mosaicDrag;
+  mosaicDrag=null;
+  try{drag.previewNode.destroy();drag.layer.batchDraw();}catch{}
+}
+async function startMosaicDrag(event){
+  if(!canvasStage||!ready||busy)return;
+  if(mosaicDrag)cancelMosaicDrag();
+  const seq=++mosaicStartSeq;
+  mosaicPointerDown=true;
+  const state=await readState();
+  if(seq!==mosaicStartSeq||activeTool!=='Mosaic'||busy){if(seq===mosaicStartSeq)mosaicPointerDown=false;return;}
+  const layer=canvasStage.findOne('#FIE_design-layer');
+  const origNode=canvasStage.findOne('#FIE_original-image');
+  if(!layer||!origNode){mosaicPointerDown=false;return;}
+  const source=getMosaicSource(state);
+  if(!source){mosaicPointerDown=false;return;}
+  const ib=window.imageBounds();
+  if(ib&&(event.clientX<ib[0]||event.clientX>ib[0]+ib[2]||event.clientY<ib[1]||event.clientY>ib[1]+ib[3])){mosaicPointerDown=false;return;}
+  const startPt=clientToImageLocal(event,layer,source.sw,source.sh);
+  if(mosaicDrag){try{mosaicDrag.previewNode.destroy();}catch{}mosaicDrag=null;}
+  const previewCanvas=document.createElement('canvas');
+  previewCanvas.width=source.cw;previewCanvas.height=source.ch;
+  const previewCtx=previewCanvas.getContext('2d');
+  const KonvaImage=origNode.constructor;
+  const previewNode=new KonvaImage({image:previewCanvas,x:0,y:0,width:source.sw,height:source.sh,listening:false});
+  layer.add(previewNode);
+  const preset=mosaicPresets[mosaicStyle.size]||mosaicPresets[2];
+  const isBrush=mosaicStyle.mode==='brush';
+  let maskCanvas=null,maskCtx=null,paintedTiles=null;
+  if(isBrush){
+    if(source.effect==='pixelate'){
+      paintedTiles=new Uint8Array(source.cols*source.rows);
+    }else{
+      maskCanvas=document.createElement('canvas');
+      maskCanvas.width=source.cw;maskCanvas.height=source.ch;
+      maskCtx=maskCanvas.getContext('2d');
+    }
+  }
+  mosaicDrag={
+    mode:mosaicStyle.mode,layer,source,resScale:source.resScale,cw:source.cw,ch:source.ch,
+    brushDia:preset.brush,startPt,lastPt:startPt,points:[startPt.x,startPt.y],
+    minX:startPt.x,minY:startPt.y,maxX:startPt.x,maxY:startPt.y,
+    tileMinC:Infinity,tileMaxC:-1,tileMinR:Infinity,tileMaxR:-1,paintedTiles,
+    previewCanvas,previewCtx,maskCanvas,maskCtx,previewNode
+  };
+  if(isBrush){
+    paintMosaicBrushSegment(mosaicDrag,startPt,{x:startPt.x+0.01,y:startPt.y+0.01});
+  }
+  if(!mosaicPointerDown){
+    if(isBrush)finishMosaicDrag();
+    else cancelMosaicDrag();
+  }
+}
+function moveMosaicDrag(event){
+  if(!mosaicDrag)return;
+  const pt=clientToImageLocal(event,mosaicDrag.layer,mosaicDrag.source.sw,mosaicDrag.source.sh);
+  if(mosaicDrag.mode==='brush'){
+    if(Math.hypot(pt.x-mosaicDrag.lastPt.x,pt.y-mosaicDrag.lastPt.y)<1.5)return;
+    paintMosaicBrushSegment(mosaicDrag,mosaicDrag.lastPt,pt);
+    mosaicDrag.lastPt=pt;
+    mosaicDrag.points.push(pt.x,pt.y);
+    mosaicDrag.minX=Math.min(mosaicDrag.minX,pt.x);mosaicDrag.minY=Math.min(mosaicDrag.minY,pt.y);
+    mosaicDrag.maxX=Math.max(mosaicDrag.maxX,pt.x);mosaicDrag.maxY=Math.max(mosaicDrag.maxY,pt.y);
+  }else{
+    mosaicDrag.lastPt=pt;
+    paintMosaicBoxPreview(mosaicDrag,pt);
+  }
+}
+function finishMosaicDrag(){
+  if(!mosaicDrag)return;
+  const drag=mosaicDrag;
+  mosaicDrag=null;
+  const {mode,source,resScale,brushDia,layer,previewNode}=drag;
+  let x1,y1,boxW,boxH,sx,sy,scw,sch;
+  if(mode==='brush'&&source.effect==='pixelate'){
+    if(drag.tileMinC>drag.tileMaxC){
+      try{previewNode.destroy();layer.batchDraw();}catch{}
+      return;
+    }
+    sx=Math.round((drag.tileMinC*source.cw)/source.cols);
+    sy=Math.round((drag.tileMinR*source.ch)/source.rows);
+    const sx2=Math.round(((drag.tileMaxC+1)*source.cw)/source.cols);
+    const sy2=Math.round(((drag.tileMaxR+1)*source.ch)/source.rows);
+    scw=Math.max(1,sx2-sx);sch=Math.max(1,sy2-sy);
+    x1=sx/resScale;y1=sy/resScale;boxW=scw/resScale;boxH=sch/resScale;
+  }else{
+    let x2,y2;
+    if(mode==='brush'){
+      const pad=brushDia/2+2;
+      x1=Math.max(0,Math.floor(drag.minX-pad));
+      y1=Math.max(0,Math.floor(drag.minY-pad));
+      x2=Math.min(source.sw,Math.ceil(drag.maxX+pad));
+      y2=Math.min(source.sh,Math.ceil(drag.maxY+pad));
+    }else{
+      x1=Math.max(0,Math.floor(Math.min(drag.startPt.x,drag.lastPt.x)));
+      y1=Math.max(0,Math.floor(Math.min(drag.startPt.y,drag.lastPt.y)));
+      x2=Math.min(source.sw,Math.ceil(Math.max(drag.startPt.x,drag.lastPt.x)));
+      y2=Math.min(source.sh,Math.ceil(Math.max(drag.startPt.y,drag.lastPt.y)));
+    }
+    boxW=x2-x1;boxH=y2-y1;
+    if(boxW<2||boxH<2){
+      try{previewNode.destroy();layer.batchDraw();}catch{}
+      return;
+    }
+    sx=Math.max(0,Math.floor(x1*resScale));sy=Math.max(0,Math.floor(y1*resScale));
+    scw=Math.max(1,Math.min(source.cw-sx,Math.ceil(boxW*resScale)));
+    sch=Math.max(1,Math.min(source.ch-sy,Math.ceil(boxH*resScale)));
+  }
+  const crop=document.createElement('canvas');
+  crop.width=scw;crop.height=sch;
+  const cctx=crop.getContext('2d');
+  cctx.imageSmoothingEnabled=false;
+  if(mode==='brush'){
+    cctx.drawImage(drag.previewCanvas,sx,sy,scw,sch,0,0,scw,sch);
+  }else{
+    cctx.drawImage(source.canvas,sx,sy,scw,sch,0,0,scw,sch);
+  }
+  const dataUrl=crop.toDataURL('image/png');
+  const localPoints=mode==='brush'?drag.points.map((v,idx)=>v-(idx%2===0?x1:y1)):null;
+  const eraseBrush=mode==='brush'?Math.max(brushDia,source.effect==='pixelate'?Math.max(source.sw/source.cols,source.sh/source.rows):0):0;
+  const id='mosaic-'+crypto.randomUUID();
+  mosaicCommit=mosaicCommit.then(()=>new Promise(resolve=>{
+    const img=new Image();
+    img.onload=async()=>{
+      editor.updateState({
+        annotations:{[id]:{id,name:'Image',image:img,x:x1,y:y1,width:boxW,height:boxH,opacity:1,_mosaicPoints:localPoints,_mosaicBrush:eraseBrush}},
+        selectionsIds:[],
+        isDesignState:true
+      });
+      await nextFrame();
+      try{previewNode.destroy();layer.batchDraw();}catch{}
+      resolve();
+    };
+    img.onerror=()=>{try{previewNode.destroy();layer.batchDraw();}catch{}resolve();};
+    img.src=dataUrl;
+  }));
+}
 function closeMenus(){
   document.querySelectorAll('.popup').forEach(menu=>menu.hidden=true);
   document.querySelectorAll('[data-panel-toggle]').forEach(button=>button.setAttribute('aria-expanded','false'));
@@ -809,16 +1189,20 @@ function chooseTool(tool){
   document.getElementById('toolNavigation').hidden=!session;
   document.getElementById('toolTitle').textContent=operationTools[tool]||'';
   cancelEraseMarquee();
+  cancelMosaicDrag();
+  hideMosaicCursor();
+  if(tool!=='Mosaic')mosaicSourceCache=null;
   if(canvasStage?.content)canvasStage.content.style.cursor='';
   // 切换工具只更新编辑器状态，保留图片、标注和撤销历史。
   editor.updateState(state=>{
     if(session&&!session.snapshot){
       session.snapshot=Object.fromEntries(operationFields.map(key=>[key,state[key]]));
     }
-    return {tabId:tab,toolId:(tool==='Text'||tool==='Erase')?'Image':tool,selectionsIds:[],pointerCssIcon:tab==='Annotate'?'crosshair':'default'};
+    return {tabId:tab,toolId:(tool==='Text'||tool==='Erase'||tool==='Mosaic')?'Image':tool,selectionsIds:[],pointerCssIcon:tab==='Annotate'?'crosshair':'default'};
   });
   syncButtons();
   syncDrawingStyle();
+  if(tool==='Mosaic')syncMosaicSizeLabel();
   if(tool==='Erase')flashStatus('拖拽框选区域或点击标注一键清除');
   if(tool==='Resize')syncResizeInputs();
 }
@@ -990,7 +1374,7 @@ window.startEditor=async function(options){
     theme:{typography:{fontFamily:'"Segoe UI","Microsoft YaHei",sans-serif'},palette},
     translations:window.editorTranslations,
     onSave:()=>window.submit('save'),
-    onModify:state=>{history=state;activeSelectionIds=state.selectionsIds||[];if(state.originalImage?.width)origImageSize={width:state.originalImage.width,height:state.originalImage.height};if(state.shownImageDimensions?.width)shownImageSize={width:state.shownImageDimensions.width,height:state.shownImageDimensions.height};currentKey=stateKey(state);syncButtons();syncDrawingStyle(state);requestAnimationFrame(refreshZoom);if(ready)send({action:'dirty',value:currentKey!==baseline});}
+    onModify:state=>{history=state;activeSelectionIds=state.selectionsIds||[];if(state.isResetted)mosaicSourceCache=null;if(state.originalImage?.width)origImageSize={width:state.originalImage.width,height:state.originalImage.height};if(state.shownImageDimensions?.width)shownImageSize={width:state.shownImageDimensions.width,height:state.shownImageDimensions.height};currentKey=stateKey(state);syncButtons();syncDrawingStyle(state);requestAnimationFrame(refreshZoom);if(ready)send({action:'dirty',value:currentKey!==baseline});}
   });
   editor.render();
   let current;
@@ -1034,11 +1418,13 @@ window.imageBounds=function(){
 
 window.submit=async function(action){
   if(!ready||busy){send({action:'actionFailed',request:action});return;}
+  cancelMosaicDrag();
   const toolCompletion=finishTool(true);
   busy=true;closeMenus();document.body.classList.add('busy');syncButtons();showStatus(action==='copy'?'正在复制…':'正在保存…');
   try{
     await toolCompletion;
     await finishText();
+    await mosaicCommit;
     await document.fonts.ready;
     const result=editor.getCurrentImgData({extension:'png'},1);
     submitted=currentKey||stateKey(result.designState);
@@ -1059,8 +1445,10 @@ document.querySelectorAll('[data-action]').forEach(button=>button.addEventListen
     if(!ready||busy||ocrBusy)return;
     ocrBusy=true;
     try{
+      cancelMosaicDrag();
+      await finishText();await mosaicCommit;
       if(currentKey!==baseline||toolSession){
-        await finishTool(true);await finishText();
+        await finishTool(true);
         const result=editor.getCurrentImgData({extension:'png'},1);
         if(!result?.imageData?.imageBase64)throw new Error('empty export');
         send({action:'ocr',data:result.imageData.imageBase64});
@@ -1111,6 +1499,35 @@ document.getElementById('style').addEventListener('click',event=>{
   closeMenus();syncButtons();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{refreshZoom();repositionTextInput();paintTextBounds();}));
 });
+function syncMosaicSizeLabel(){
+  const isBox=mosaicStyle.mode==='box';
+  const isBlur=mosaicStyle.effect==='blur';
+  const label=document.getElementById('mosaicSizeLabel');
+  if(label)label.textContent=isBox?(isBlur?'模糊度':'颗粒'):'粗细';
+  const names=isBox?(isBlur?['轻','中','重']:['细','中','粗']):['细','中','粗'];
+  document.querySelectorAll('[data-mosaic-size]').forEach((b,i)=>{
+    const t=names[i]||names[1];
+    b.title=t;b.setAttribute('aria-label',t);
+  });
+}
+document.querySelectorAll('[data-mosaic-mode]').forEach(btn=>btn.addEventListener('click',()=>{
+  mosaicStyle.mode=btn.dataset.mosaicMode;
+  document.querySelectorAll('[data-mosaic-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  syncMosaicSizeLabel();
+  hideMosaicCursor();
+  if(canvasStage?.content)canvasStage.content.style.cursor=mosaicStyle.mode==='box'?'crosshair':'';
+}));
+document.querySelectorAll('[data-mosaic-effect]').forEach(btn=>btn.addEventListener('click',()=>{
+  mosaicStyle.effect=btn.dataset.mosaicEffect;
+  mosaicSourceCache=null;
+  document.querySelectorAll('[data-mosaic-effect]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  syncMosaicSizeLabel();
+}));
+document.querySelectorAll('[data-mosaic-size]').forEach(btn=>btn.addEventListener('click',()=>{
+  mosaicStyle.size=Number(btn.dataset.mosaicSize);
+  mosaicSourceCache=null;
+  document.querySelectorAll('[data-mosaic-size]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+}));
 document.querySelectorAll('[data-fill-mode]').forEach(btn=>btn.addEventListener('click',()=>updateDrawingStyle({fillMode:btn.dataset.fillMode})));
 document.getElementById('radiusRange').addEventListener('input',e=>previewSliderStyle({cornerRadius:Number(e.target.value)}));
 document.getElementById('radiusRange').addEventListener('change',e=>commitSliderStyle({cornerRadius:Number(e.target.value)}));
@@ -1224,6 +1641,7 @@ document.getElementById('editor').addEventListener('mousedown',event=>{
   if(event.button!==0){
     event.preventDefault();event.stopImmediatePropagation();
     if(event.button===2){
+      if(mosaicDrag){cancelMosaicDrag();return;}
       if(eraseDrag){cancelEraseMarquee();return;}
       if(textSelection||activeSelectionIds.length){
         textSelection=null;activeSelectionIds=[];
@@ -1231,6 +1649,10 @@ document.getElementById('editor').addEventListener('mousedown',event=>{
       }
     }
     return;
+  }
+  if(activeTool==='Mosaic'){
+    event.preventDefault();event.stopImmediatePropagation();
+    startMosaicDrag(event);return;
   }
   if(activeTool==='Erase'){
     event.preventDefault();event.stopImmediatePropagation();
@@ -1274,6 +1696,8 @@ document.addEventListener('focusin',event=>{
   }
 },true);
 window.addEventListener('mousemove',event=>{
+  if(mosaicDrag){moveMosaicDrag(event);updateMosaicCursor(event);return;}
+  if(activeTool==='Mosaic'){updateMosaicCursor(event);return;}
   if(eraseDrag){moveEraseMarquee(event);return;}
   if(activeTool==='Text'&&!textResize&&canvasStage&&event.target?.closest?.('.konvajs-content')){
     if(textSession){canvasStage.content.style.cursor='default';return;}
@@ -1285,7 +1709,12 @@ window.addEventListener('mousemove',event=>{
     canvasStage.content.style.cursor=inside?'text':'default';
   }
 },true);
-window.addEventListener('mouseup',event=>{if(eraseDrag&&event.button===0)finishEraseMarquee();},true);
+window.addEventListener('mouseup',event=>{
+  if(event.button===0)mosaicPointerDown=false;
+  if(mosaicDrag&&event.button===0){finishMosaicDrag();return;}
+  if(eraseDrag&&event.button===0)finishEraseMarquee();
+},true);
+document.addEventListener('mouseleave',hideMosaicCursor);
 document.getElementById('editor').addEventListener('mouseup',event=>{
   if(activeTool==='Text'&&textPointer){
     const {x,y,node,alreadySelected}=textPointer;
@@ -1306,6 +1735,9 @@ document.getElementById('editor').addEventListener('dblclick',event=>{
 },true);
 document.addEventListener('keydown',event=>{
   if(busy){event.preventDefault();event.stopImmediatePropagation();return;}
+  if(mosaicDrag&&event.key==='Escape'){
+    event.preventDefault();event.stopImmediatePropagation();cancelMosaicDrag();return;
+  }
   if(eraseDrag&&event.key==='Escape'){
     event.preventDefault();event.stopImmediatePropagation();cancelEraseMarquee();return;
   }
@@ -1404,7 +1836,7 @@ document.addEventListener('keydown',event=>{
 },true);
 window.addEventListener('mouseup',endRotateCursor,true);
 window.addEventListener('touchend',endRotateCursor,true);
-window.addEventListener('blur',()=>{endRotateCursor();cancelEraseMarquee();});
+window.addEventListener('blur',()=>{endRotateCursor();cancelEraseMarquee();cancelMosaicDrag();hideMosaicCursor();});
 window.addEventListener('resize',()=>{requestAnimationFrame(()=>{repositionTextInput();paintTextBounds();refreshZoom();requestAnimationFrame(()=>{repositionTextInput();paintTextBounds();refreshZoom();});});});
 window.addEventListener('error',event=>send({action:'error',message:'图片编辑器加载失败，请关闭后重试。',detail:String(event.error?.stack||event.message)}));
 window.addEventListener('unhandledrejection',event=>send({action:'error',message:'无法打开这张图片，请关闭后重试。',detail:String(event.reason?.stack||event.reason)}));

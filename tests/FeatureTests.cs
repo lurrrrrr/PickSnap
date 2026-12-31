@@ -806,6 +806,16 @@ namespace ScreenLine
                     Check(Math.Abs(center.X - button.ActualWidth / 2) <= 1 && Math.Abs(center.Y - button.ActualHeight / 2) <= 1, "button text is not centered: " + label);
                 }
             }
+            var dynamicBtn = LightTheme.Button("取消", () => { });
+            dynamicBtn.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double baseWidth = dynamicBtn.DesiredSize.Width;
+            dynamicBtn.Content = "卸载并删除当前数据";
+            dynamicBtn.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double wideWidth = dynamicBtn.DesiredSize.Width;
+            dynamicBtn.Content = "取消";
+            dynamicBtn.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double shrunkWidth = dynamicBtn.DesiredSize.Width;
+            Check(wideWidth > baseWidth + 20 && Math.Abs(shrunkWidth - baseWidth) < 0.01, "dynamic button did not shrink back: " + baseWidth + " -> " + wideWidth + " -> " + shrunkWidth);
         }
         sealed class DelayedHandler : HttpMessageHandler
         {

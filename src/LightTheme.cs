@@ -203,7 +203,7 @@ namespace ScreenLine
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
       <Grid Background='Transparent'><Grid.ColumnDefinitions><ColumnDefinition Width='20'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
         <Border x:Name='Box' Width='17' Height='17' CornerRadius='4' Background='#FFFFFF' BorderBrush='#B8C2D0' BorderThickness='1' VerticalAlignment='Center'/>
-        <Path x:Name='Check' Data='M4,8 L7,11 L13,5' Width='17' Height='17' VerticalAlignment='Center' Stroke='White' StrokeThickness='1.7' Visibility='Collapsed'/>
+        <Path x:Name='Check' Data='M4,8.5 L7,11.5 L13,5.5' Width='17' Height='17' VerticalAlignment='Center' Stroke='White' StrokeThickness='1.7' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Visibility='Collapsed'/>
         <ContentPresenter Grid.Column='1' Margin='{TemplateBinding Padding}' VerticalAlignment='Center'/>
       </Grid><ControlTemplate.Triggers><Trigger Property='IsChecked' Value='True'><Setter TargetName='Box' Property='Background' Value='#3B6EB5'/><Setter TargetName='Box' Property='BorderBrush' Value='#3B6EB5'/><Setter TargetName='Check' Property='Visibility' Value='Visible'/></Trigger><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Box' Property='BorderBrush' Value='#3B6EB5'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.45'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
@@ -351,7 +351,79 @@ namespace ScreenLine
             var screen = WindowsNative.ScreenAtPointer(); double scale = WindowsNative.MonitorScale(screen);
             window.Width = Math.Min(window.Width, screen.WorkingArea.Width / scale - 24);
             window.MaxHeight = Math.Max(120, screen.WorkingArea.Height / scale - 24);
-            window.Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var viewer = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            KeepScrollSteadyOnClick(viewer, content);
+            window.Content = viewer;
+        }
+        // 鼠标点击半露在视口边缘的卡片、勾选框或控件时，仅拦截该点击目标因聚焦触发的 RequestBringIntoView 自动弹跳；
+        // 键盘方向键 / Tab 导航，以及主动定位其他项的 BringIntoView 仍正常滚动。
+        public static void KeepScrollSteadyOnClick(FrameworkElement container, UIElement inner = null)
+        {
+            int lastDownTick = unchecked(Environment.TickCount - 1000);
+            DependencyObject pressedTarget = null;
+            container.AddHandler(UIElement.PreviewMouseDownEvent, new System.Windows.Input.MouseButtonEventHandler(delegate(object s, System.Windows.Input.MouseButtonEventArgs e)
+            {
+                lastDownTick = Environment.TickCount;
+                pressedTarget = e.OriginalSource as DependencyObject;
+            }), true);
+            container.AddHandler(UIElement.PreviewKeyDownEvent, new System.Windows.Input.KeyEventHandler(delegate
+            {
+                lastDownTick = unchecked(Environment.TickCount - 1000);
+                pressedTarget = null;
+            }), true);
+            RequestBringIntoViewEventHandler guard = delegate(object sender, RequestBringIntoViewEventArgs e)
+            {
+                if (e.TargetRect != Rect.Empty) return;
+                bool mouseHeld = System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed
+                    || System.Windows.Input.Mouse.RightButton == System.Windows.Input.MouseButtonState.Pressed;
+                if (!mouseHeld && unchecked(Environment.TickCount - lastDownTick) >= 60) return;
+                if (pressedTarget != null && e.TargetObject != null && !IsRelatedVisual(pressedTarget, e.TargetObject)) return;
+                e.Handled = true;
+            };
+            if (inner != null)
+            {
+                inner.AddHandler(FrameworkElement.RequestBringIntoViewEvent, guard);
+                return;
+            }
+            bool wired = false;
+            Action wire = delegate
+            {
+                if (wired) return;
+                var sv = container as ScrollViewer ?? FindVisualChild<ScrollViewer>(container);
+                var target = sv == null ? null : sv.Content as UIElement;
+                if (target != null)
+                {
+                    wired = true;
+                    target.AddHandler(FrameworkElement.RequestBringIntoViewEvent, guard);
+                }
+            };
+            if (container.IsLoaded) wire();
+            else container.Loaded += delegate { wire(); };
+        }
+        static bool IsRelatedVisual(DependencyObject a, DependencyObject b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            for (var cur = a; cur != null; cur = ParentOf(cur)) if (ReferenceEquals(cur, b)) return true;
+            for (var cur = b; cur != null; cur = ParentOf(cur)) if (ReferenceEquals(cur, a)) return true;
+            return false;
+        }
+        static DependencyObject ParentOf(DependencyObject node)
+        {
+            if (node is Visual || node is System.Windows.Media.Media3D.Visual3D)
+                return VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node);
+            return LogicalTreeHelper.GetParent(node);
+        }
+        static T FindVisualChild<T>(DependencyObject root) where T : DependencyObject
+        {
+            if (root == null) return null;
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                var found = child as T ?? FindVisualChild<T>(child);
+                if (found != null) return found;
+            }
+            return null;
         }
         // 尺寸按鼠标所在屏计算时，定位也对齐到同一块屏的工作区中央；若有 Owner 则让位于 CenterOwner。
         public static void CenterOnPointerScreen(Window window)
@@ -487,7 +559,7 @@ namespace ScreenLine
         public static UIElement CloseIcon()
         {
             return new System.Windows.Shapes.Path {
-                Width = 8, Height = 8, Data = Geometry.Parse("M0,0 L8,8 M8,0 L0,8"),
+                Width = 10, Height = 10, Data = Geometry.Parse("M1,1 L9,9 M9,1 L1,9"),
                 Stroke = Brush("#343D49"), StrokeThickness = 1.5,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
             };

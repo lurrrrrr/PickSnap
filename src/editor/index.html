@@ -14,6 +14,7 @@
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m14 6 4 4"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5"/><path d="M11 5h8v8"/></symbol>
   <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/></symbol>
+  <symbol id="i-mosaic" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><rect x="4.2" y="4.2" width="3.9" height="3.9" fill="currentColor" stroke="none"/><rect x="12" y="4.2" width="3.9" height="3.9" fill="currentColor" stroke="none"/><rect x="8.1" y="8.1" width="3.9" height="3.9" fill="currentColor" stroke="none"/><rect x="15.9" y="8.1" width="3.9" height="3.9" fill="currentColor" stroke="none"/><rect x="4.2" y="12" width="3.9" height="3.9" fill="currentColor" stroke="none"/><rect x="12" y="12" width="3.9" height="3.9" fill="currentColor" stroke="none"/><rect x="8.1" y="15.9" width="3.9" height="3.9" fill="currentColor" stroke="none"/><rect x="15.9" y="15.9" width="3.9" height="3.9" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-erase" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8L13.6 3a2 2 0 0 1 2.8 0l4.9 4.9a2 2 0 0 1 0 2.8L11.7 21H7Z"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
   <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/></symbol>
   <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></symbol>
@@ -56,6 +57,7 @@
     <button class="tool-button" data-tool="Arrow" disabled title="箭头" aria-label="箭头" aria-pressed="false"><svg><use href="#i-arrow"/></svg><span>箭头</span></button>
     <button class="tool-button" data-tool="Pen" disabled title="画笔" aria-label="画笔" aria-pressed="false"><svg><use href="#i-pen"/></svg><span>画笔</span></button>
     <button class="tool-button" data-tool="Text" disabled title="文字" aria-label="文字" aria-pressed="false"><svg><use href="#i-text"/></svg><span>文字</span></button>
+    <button class="tool-button" data-tool="Mosaic" disabled title="马赛克 · 涂抹或框选遮挡隐私" aria-label="马赛克" aria-pressed="false"><svg><use href="#i-mosaic"/></svg><span>马赛克</span></button>
     <button class="tool-button" data-tool="Erase" disabled title="框选清除标注 · 拖拽框选区域或点击标注一键删除" aria-label="清除标注" aria-pressed="false"><svg><use href="#i-erase"/></svg><span>清除</span></button>
     <span class="divider" aria-hidden="true"></span>
     <button class="tool-button" data-tool="Crop" disabled title="裁剪" aria-label="裁剪" aria-pressed="false"><svg><use href="#i-crop"/></svg><span>裁剪</span></button>
@@ -126,6 +128,26 @@
       <button id="deleteSelected" class="sub-toggle danger-toggle" title="删除所选标注 · Delete" aria-label="删除所选标注"><svg><use href="#i-trash"/></svg><span>删除</span></button>
     </div>
   </div>
+  <div id="mosaicStyle" class="drawing-style mosaic-style" aria-label="马赛克样式" hidden>
+    <span class="sub-label">方式</span>
+    <div class="segmented" role="group" aria-label="马赛克方式">
+      <button data-mosaic-mode="brush" aria-pressed="true">涂抹</button>
+      <button data-mosaic-mode="box" aria-pressed="false">框选</button>
+    </div>
+    <span class="divider" aria-hidden="true"></span>
+    <span class="sub-label">样式</span>
+    <div class="segmented" role="group" aria-label="打码样式">
+      <button data-mosaic-effect="pixelate" aria-pressed="true">马赛克</button>
+      <button data-mosaic-effect="blur" aria-pressed="false">模糊</button>
+    </div>
+    <span class="divider" aria-hidden="true"></span>
+    <div class="preset-widths" role="group" aria-label="粗细">
+      <span id="mosaicSizeLabel" class="sub-label">粗细</span>
+      <button class="width-chip" data-mosaic-size="1" style="--dot-size:5px" title="细" aria-label="细" aria-pressed="false"><span></span></button>
+      <button class="width-chip" data-mosaic-size="2" style="--dot-size:8px" title="中" aria-label="中" aria-pressed="true"><span></span></button>
+      <button class="width-chip" data-mosaic-size="3" style="--dot-size:11px" title="粗" aria-label="粗" aria-pressed="false"><span></span></button>
+    </div>
+  </div>
   <div id="advancedStyleBar" class="advanced-style-bar" aria-label="高级样式" hidden>
     <div id="fillControl" class="style-group">
       <span class="sub-label">样式</span>
@@ -194,6 +216,7 @@
   <button data-text-corner="se" aria-label="右下角缩放文字" title="等比例缩放"></button>
 </div>
 <div id="eraseMarquee" hidden></div>
+<div id="mosaicBrushCursor" hidden></div>
 <script src="filerobot-image-editor.min.js"></script>
 <script src="translations.js"></script>
 <script src="editor.js"></script>

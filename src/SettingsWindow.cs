@@ -74,6 +74,7 @@ namespace ScreenLine
             var rail = new Border { Background = LightTheme.Brush("#FFFFFF"), BorderBrush = LightTheme.Brush("#E6E8EE"), BorderThickness = new Thickness(0, 0, 1, 0), Child = navigation }; body.Children.Add(rail);
             page.Margin = new Thickness(28, 22, 26, 24);
             pageScroll.Content = page;
+            LightTheme.KeepScrollSteadyOnClick(pageScroll, page);
             Grid.SetColumn(pageScroll, 1); body.Children.Add(pageScroll); root.Children.Add(body);
             feedback.Margin = new Thickness(16, 0, 0, 0); feedback.TextWrapping = TextWrapping.Wrap; feedback.TextAlignment = TextAlignment.Right;
             Content = root; SelectPage(Pages[0]);

@@ -31,17 +31,6 @@ namespace ScreenLine
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var cancel = LightTheme.Button("取消", Close); cancel.IsCancel = true; cancel.Margin = new Thickness(0, 0, 10, 0); actions.Children.Add(cancel);
             UninstallButton = LightTheme.Button("卸载并保留数据", delegate { }, "danger-primary"); actions.Children.Add(UninstallButton); body.Children.Add(actions); LightTheme.FitDialog(this, body);
-            foreach (var button in new[] { cancel, UninstallButton })
-            {
-                button.FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei"); button.FontWeight = FontWeights.Normal;
-                button.Height = 36; button.Padding = new Thickness(16, 0, 16, 0);
-                button.HorizontalContentAlignment = HorizontalAlignment.Center; button.VerticalContentAlignment = VerticalAlignment.Center;
-                var label = new FrameworkElementFactory(typeof(TextBlock));
-                label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
-                label.SetValue(TextBlock.LineStackingStrategyProperty, LineStackingStrategy.BlockLineHeight);
-                label.SetValue(TextBlock.LineHeightProperty, 18.0);
-                button.ContentTemplate = new DataTemplate { VisualTree = label };
-            }
             Action update = delegate { bool remove = RemoveData.IsChecked == true;
                 locationPath.Text = remove ? "将删除：" + dataPath : Maintenance.IsInstalled ? "保留到：" + Maintenance.RetainedDataPath : "保留在当前目录：" + dataPath; ConfirmDeletion.Visibility = remove ? Visibility.Visible : Visibility.Collapsed; UninstallButton.IsEnabled = (!remove || ConfirmDeletion.IsChecked == true); UninstallButton.Content = remove ? "卸载并删除当前数据" : "卸载并保留数据"; };
             KeepData.Checked += delegate { update(); }; RemoveData.Checked += delegate { update(); }; ConfirmDeletion.Checked += delegate { update(); }; ConfirmDeletion.Unchecked += delegate { update(); }; update();

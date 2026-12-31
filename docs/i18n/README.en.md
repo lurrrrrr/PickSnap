@@ -38,7 +38,7 @@ The same package also runs directly via `app\PickSnap.exe`. Requires Windows 10/
 | --- | --- |
 | Show / hide rope | `Ctrl+Alt+T`, tray icon, or dwell at the top edge |
 | Region capture | `Ctrl+Alt+S`; Enter finishes, Esc cancels; toolbar includes one-click OCR and Pin to desktop |
-| Edit an image | Hold the image or choose Edit in its context menu; supports 1:1 pixel view, dark mode, area erase for annotations, and `Ctrl+C`/`Ctrl+V`/`Delete` shortcuts |
+| Edit an image | Hold the image or choose Edit in its context menu; supports 1:1 pixel view, dark mode, mosaic & blur redaction, area erase for annotations, and `Ctrl+C`/`Ctrl+V`/`Delete` shortcuts |
 | Offline OCR | Right-click an image or click Recognize Text in the editor toolbar to extract text via built-in Windows OCR, then copy or save to the text envelope |
 | Collection | Separate image and text switches in the tray and settings |
 | Appearance | Five rope themes; light, dark, or system colors |

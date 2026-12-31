@@ -55,8 +55,11 @@ namespace ScreenLine
     internal sealed class BasketWindow : Window
     {
         static readonly ControlTemplate choiceTemplate = (ControlTemplate)XamlReader.Parse(LightTheme.Sheet(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
-          <Border x:Name='Surface' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' CornerRadius='8'><ContentPresenter HorizontalAlignment='Stretch'/></Border>
+          <Border x:Name='Surface' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' CornerRadius='10'><ContentPresenter HorizontalAlignment='Stretch'/></Border>
         </ControlTemplate>"));
+        static readonly Style choiceFocusStyle = (Style)XamlReader.Parse(LightTheme.Sheet(@"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Control'>
+          <Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6B94CA' BorderThickness='1.5' CornerRadius='10' Margin='-1'/></ControlTemplate></Setter.Value></Setter>
+        </Style>"));
         readonly Gallery gallery;
 
         readonly Action<CaptureItem> hang;
@@ -232,6 +235,7 @@ namespace ScreenLine
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             var left = new Grid { Margin = new Thickness(14, 12, 10, 10), ClipToBounds = true };
             scroll.Content = thumbnails; left.Children.Add(scroll); left.Children.Add(empty);
+            LightTheme.KeepScrollSteadyOnClick(scroll, thumbnails);
             // Ctrl+左键：按下未拖动 = 普通点击（按钮自己弹 Click，Ctrl+点击切换选中不受影响）；
             // 拖动超过 3px 才算框选——捕获鼠标、拉虚线矩形，框到的图批量加入选中（保留已有选中，可多次框选）。
             // 拖到列表上下边缘 28px 内时自动滚动，长列表一次框不完也能连续框。
@@ -647,7 +651,13 @@ namespace ScreenLine
             var mark = new Border { Width = 21, Height = 21, CornerRadius = new CornerRadius(11),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(7),
                 BorderThickness = new Thickness(1) };
-            mark.Child = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            mark.Child = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M0,3.5 L3,6.5 L9,0.5"),
+                Width = 9.5, Height = 7, Stroke = Brushes.White, StrokeThickness = 1.75,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
             image.Children.Add(mark);
             var frame = new Border { Child = image, Background = LightTheme.Brush("#F4F5F7"), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(7) };
             stack.Children.Add(frame);
@@ -660,16 +670,15 @@ namespace ScreenLine
             Action applyCardSurface = delegate
             {
                 bool chosen = selected.Contains(item.Path);
-                bool focused = button.IsKeyboardFocused;
                 cardShell.Background = LightTheme.Brush(chosen ? "#F2F6FC" : (isHovered ? "#FAFBFC" : "#FFFFFF"));
-                cardShell.BorderBrush = LightTheme.Brush(chosen ? "#3B6EB5" : (focused ? "#6B94CA" : (isHovered ? "#D0D6E0" : "#E6E8EE")));
-                cardShell.BorderThickness = new Thickness(focused && !chosen ? 1.5 : 1);
+                cardShell.BorderBrush = LightTheme.Brush(chosen ? "#3B6EB5" : (isHovered ? "#D0D6E0" : "#E6E8EE"));
+                cardShell.BorderThickness = new Thickness(1);
             };
             Action updateChoice = delegate
             {
                 mounted = gallery.Contains(item.Path); pinned = mounted && isPinned != null && isPinned(item.Path);
                 bool chosen = selected.Contains(item.Path);
-                string key = chosen + "|" + mounted + "|" + pinned + "|" + pendingOnly + "|" + button.IsKeyboardFocused;
+                string key = chosen + "|" + mounted + "|" + pinned + "|" + pendingOnly;
                 if (key == previousVisualState) return; previousVisualState = key;
                 filename.Text = Path.GetFileName(item.Path);
                 applyCardSurface();
@@ -695,7 +704,6 @@ namespace ScreenLine
                 }
                 AutomationProperties.SetItemStatus(button, chosen ? (mounted ? (pinned ? "已选择，贴图中" : "已选择，已挂上") : "已选择") : pinned ? "贴图中" : mounted ? "已挂上" : "待挂");
             };
-            button.IsKeyboardFocusedChanged += delegate { updateChoice(); };
             button.MouseEnter += delegate { isHovered = true; applyCardSurface(); };
             button.MouseLeave += delegate { isHovered = false; applyCardSurface(); };
             button.Click += delegate
@@ -724,6 +732,7 @@ namespace ScreenLine
             button.DataContext = item;
             button.Content = cardShell; button.Height = Double.NaN; button.Padding = new Thickness(0); button.Margin = new Thickness(5, 0, 5, 12);
             button.Template = choiceTemplate;
+            button.FocusVisualStyle = choiceFocusStyle;
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.ToolTip = Path.GetFileName(item.Path);
             AutomationProperties.SetName(button, Path.GetFileName(item.Path));

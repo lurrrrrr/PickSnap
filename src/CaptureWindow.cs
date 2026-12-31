@@ -259,7 +259,7 @@ namespace ScreenLine
                 { "选择", "M4,2 L4,19 L8,15 L11,21 L14,20 L11,14 L17,14 Z" },
                 { "矩形", "M4,5 H20 V19 H4 Z" }, { "圆形", "M12,4 A8,8 0 1 0 12,20 A8,8 0 1 0 12,4" },
                 { "箭头", "M4,20 L19,5 M12,5 H19 V12" }, { "画笔", "M5,19 L7,15 L17,5 Q19,3 20,5 Q21,6 19,8 L9,18 Z M5,19 L4,21 L8,20" },
-                { "文字", "M4,5 H20 M12,5 V20 M9,20 H15" }, { "马赛克", "M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z" },
+                { "文字", "M4,5 H20 M12,5 V20 M9,20 H15" }, { "马赛克", "M5.5,3.5 H18.5 Q20.5,3.5 20.5,5.5 V18.5 Q20.5,20.5 18.5,20.5 H5.5 Q3.5,20.5 3.5,18.5 V5.5 Q3.5,3.5 5.5,3.5 Z" },
                 { "撤销", "M9,8 L5,12 L9,16 M5,12 H15 Q20,12 20,17" }, { "重做", "M15,8 L19,12 L15,16 M19,12 H9 Q4,12 4,17" },
                 { "另存", "M12,3 V15 M8,11 L12,15 L16,11 M4,16 V20 H20 V16" },
                 { "识别文字", "M4,8 V5 Q4,4 5,4 H8 M16,4 H19 Q20,4 20,5 V8 M4,16 V19 Q4,20 5,20 H8 M16,20 H19 Q20,20 20,19 V16 M7,10 H17 M7,14 H13" },
@@ -273,6 +273,15 @@ namespace ScreenLine
             path.SetBinding(Shape.StrokeProperty, new Binding("Foreground") { Source = button });
             var iconCanvas = new Canvas { Width = 24, Height = 24, IsHitTestVisible = false };
             iconCanvas.Children.Add(path);
+            if (name == "马赛克")
+            {
+                var tiles = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M4.2,4.2 H8.1 V8.1 H4.2 Z M12,4.2 H15.9 V8.1 H12 Z M8.1,8.1 H12 V12 H8.1 Z M15.9,8.1 H19.8 V12 H15.9 Z M4.2,12 H8.1 V15.9 H4.2 Z M12,12 H15.9 V15.9 H12 Z M8.1,15.9 H12 V19.8 H8.1 Z M15.9,15.9 H19.8 V19.8 H15.9 Z")
+                };
+                tiles.SetBinding(Shape.FillProperty, new Binding("Foreground") { Source = button });
+                iconCanvas.Children.Add(tiles);
+            }
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             button.VerticalContentAlignment = VerticalAlignment.Center;
             button.Content = new Viewbox { Width = 17, Height = 17, Child = iconCanvas, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

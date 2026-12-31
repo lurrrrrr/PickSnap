@@ -128,7 +128,7 @@ namespace ScreenLine
             undoButton.FontSize = 12; undoButton.MinWidth = 0; undoButton.Padding = new Thickness(0);
             undoButton.Height = 24; undoButton.Width = 24; undoButton.Foreground = LightTheme.Brush("#536172");
             undoButton.Click += delegate { RunUndo(); };
-            undoOptions.Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0 L3.5,3.5 L7,0"), Stroke = LightTheme.Brush("#65717F"), StrokeThickness = 1.4, Width = 7, Height = 4 }; undoOptions.ToolTip = "更多撤销方式";
+            undoOptions.Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M1,1.2 L4.5,4.7 L8,1.2"), Stroke = LightTheme.Brush("#65717F"), StrokeThickness = 1.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 9, Height = 6 }; undoOptions.ToolTip = "更多撤销方式";
             redoButton.Content = HistoryIcon(true, redoButton); redoButton.ToolTip = "重做删除（Ctrl+Y）";
             foreach (var button in new[] { undoOptions, redoButton }) { button.Style = LightTheme.ButtonStyle; button.Tag = "quiet"; button.MinWidth = 0; button.Width = button == undoOptions ? 18 : 24; button.Height = 24; button.Padding = new Thickness(0); button.Foreground = LightTheme.Brush("#536172"); button.VerticalAlignment = VerticalAlignment.Center; }
             undoButton.Tag = "quiet"; undoButton.Margin = new Thickness(0);
@@ -154,10 +154,25 @@ namespace ScreenLine
             AutomationProperties.SetName(undoButton, "撤销一条删除"); AutomationProperties.SetName(undoOptions, "更多撤销方式"); AutomationProperties.SetName(redoButton, "重做删除");
             header.Children.Add(heading);
             var headerRight = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var addContent = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            addContent.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M4.5,0.5 V8.5 M0.5,4.5 H8.5"),
+                Stroke = Brushes.White, StrokeThickness = 1.65,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                Width = 9, Height = 9, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0)
+            });
+            addContent.Children.Add(new TextBlock
+            {
+                Text = "新建", FontFamily = new FontFamily("Microsoft YaHei"), FontSize = 12, FontWeight = FontWeights.SemiBold,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 0, 0, 1)
+            });
             var addNote = new Button
             {
-                Content = "+ 新建", Height = 29, Padding = new Thickness(11, 0, 11, 0), Margin = new Thickness(0, 0, 6, 0),
-                FontFamily = LightTheme.UiFont, FontSize = 12, FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand,
+                Content = addContent, Height = 28, Padding = new Thickness(11, 0, 11, 0), Margin = new Thickness(0, 0, 6, 0),
+                FontFamily = new FontFamily("Microsoft YaHei"), FontSize = 12, FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand,
+                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
                 ToolTip = "新建一条文字便签",
                 Style = (Style)XamlReader.Parse(LightTheme.Sheet(@"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
                   <Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Foreground' Value='White'/><Setter Property='Background' Value='#3B6EB5'/><Setter Property='BorderBrush' Value='#3B6EB5'/>
@@ -229,6 +244,7 @@ namespace ScreenLine
             List.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
             List.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             List.SetValue(ScrollViewer.CanContentScrollProperty, true);
+            LightTheme.KeepScrollSteadyOnClick(List);
             VirtualizingPanel.SetIsVirtualizing(List, true); VirtualizingPanel.SetVirtualizationMode(List, VirtualizationMode.Recycling);
             VirtualizingPanel.SetScrollUnit(List, ScrollUnit.Pixel);
             List.ItemContainerStyle = (Style)XamlReader.Parse(LightTheme.Sheet(@"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ListBoxItem'>
@@ -246,9 +262,9 @@ namespace ScreenLine
             List.ItemTemplate = (DataTemplate)XamlReader.Parse(LightTheme.Sheet(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:local='clr-namespace:ScreenLine;assembly=__ASSEMBLY__'>
               <DataTemplate.Resources><local:TextTime x:Key='TextTime'/><Geometry x:Key='PinIcon'>__PIN__</Geometry><Geometry x:Key='EditIcon'>__EDIT__</Geometry><Geometry x:Key='CopyIcon'>__COPY__</Geometry><Geometry x:Key='TrashIcon'>__TRASH__</Geometry><Style x:Key='IconButton' TargetType='Button'>
                 <Setter Property='Width' Value='26'/><Setter Property='Height' Value='26'/><Setter Property='Cursor' Value='Hand'/><Setter Property='Foreground' Value='#647386'/><Setter Property='Background' Value='Transparent'/><Setter Property='Opacity' Value='0.62'/>
+                <Setter Property='FocusVisualStyle'><Setter.Value><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6B94CA' BorderThickness='1' CornerRadius='6'/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
                 <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Border x:Name='Surface' Background='{TemplateBinding Background}' CornerRadius='6'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
                 <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Surface' Property='Background' Value='#EFF2F6'/><Setter Property='Foreground' Value='#2E5F9E'/></Trigger>
-                <Trigger Property='IsKeyboardFocused' Value='True'><Setter Property='Opacity' Value='1'/><Setter TargetName='Surface' Property='BorderBrush' Value='#6B94CA'/><Setter TargetName='Surface' Property='BorderThickness' Value='1'/></Trigger>
                 <MultiTrigger><MultiTrigger.Conditions><Condition Property='Tag' Value='delete'/><Condition Property='IsMouseOver' Value='True'/></MultiTrigger.Conditions><Setter Property='Foreground' Value='#C14B47'/><Setter TargetName='Surface' Property='Background' Value='#FDF1F0'/></MultiTrigger>
                 </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
                 <Style.Triggers>
@@ -258,6 +274,7 @@ namespace ScreenLine
               </Style></DataTemplate.Resources>
               <Border Padding='12,10,8,10'><Grid><Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='110'/></Grid.ColumnDefinitions>
                 <CheckBox IsChecked='{Binding IsMarked, Mode=TwoWay}' Tag='select' AutomationProperties.Name='选择文字' Width='22' Height='22' Margin='0,1,0,0' HorizontalAlignment='Left' VerticalAlignment='Top' Cursor='Hand'>
+                  <CheckBox.FocusVisualStyle><Style TargetType='Control'><Setter Property='Template'><Setter.Value><ControlTemplate><Border BorderBrush='#6B94CA' BorderThickness='1.2' CornerRadius='11' Margin='1'/></ControlTemplate></Setter.Value></Setter></Style></CheckBox.FocusVisualStyle>
                   <CheckBox.Template><ControlTemplate TargetType='CheckBox'>
                     <Border Background='Transparent'>
                       <Border x:Name='Mark' Width='17' Height='17' CornerRadius='8.5' Background='#FFFFFF' BorderBrush='#C5D0DF' BorderThickness='1.2' HorizontalAlignment='Center' VerticalAlignment='Center'>
@@ -267,7 +284,6 @@ namespace ScreenLine
                     <ControlTemplate.Triggers>
                       <DataTrigger Binding='{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}' Value='True'><Setter TargetName='Mark' Property='BorderBrush' Value='#B4C8E4'/></DataTrigger>
                       <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Mark' Property='BorderBrush' Value='#3B6EB5'/></Trigger>
-                      <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Mark' Property='BorderBrush' Value='#3B6EB5'/></Trigger>
                       <Trigger Property='IsChecked' Value='True'><Setter TargetName='Mark' Property='Background' Value='#3B6EB5'/><Setter TargetName='Mark' Property='BorderBrush' Value='#3B6EB5'/><Setter TargetName='Tick' Property='Visibility' Value='Visible'/></Trigger>
                       <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.4'/></Trigger>
                     </ControlTemplate.Triggers>

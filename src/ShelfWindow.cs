@@ -37,7 +37,7 @@ namespace ScreenLine
         }, new Point(0, 0), new Point(1, 0));
         readonly Dictionary<string, ShotCard> cards = new Dictionary<string, ShotCard>(StringComparer.OrdinalIgnoreCase);
         readonly Border hint = new Border();
-        readonly Button enable = new Button();
+        readonly ActionButton enable = new ActionButton();
         readonly TextBlock helpTitle = new TextBlock();
         readonly TextBlock helpDetail = new TextBlock();
         readonly TextBlock basketCount = new TextBlock();
@@ -47,7 +47,7 @@ namespace ScreenLine
         readonly SpringMotion basketMotion = new SpringMotion(0.62, 0.6, 0);
         readonly SpringMotion basketCounterMotion = new SpringMotion(0.28, 0.65, 1);
         int pendingPictures;
-        readonly Button openBasket = new Button();
+        readonly ActionButton openBasket = new ActionButton();
         internal readonly Button BasketButton = new Button();
         public event Action BasketRequested;
         internal readonly Button TextButton = new Button();
@@ -200,6 +200,7 @@ namespace ScreenLine
             viewport.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
             viewport.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
             viewport.Content = content;
+            LightTheme.KeepScrollSteadyOnClick(viewport, content);
             viewport.Margin = new Thickness(RopeInset, 0, RopeInset + 260, 0);
             viewport.RenderTransform = slide;
             viewport.ScrollChanged += delegate(object sender, ScrollChangedEventArgs e)
@@ -339,7 +340,6 @@ namespace ScreenLine
             enable.Content = "开启剪贴板收集";
             enable.Style = LightTheme.ButtonStyle;
             enable.Tag = "primary";
-            enable.Padding = new Thickness(14, 5, 14, 5);
             enable.HorizontalAlignment = HorizontalAlignment.Center;
             enable.Focusable = false;
             enable.Click += delegate { enableClipboard(); Update(); };
@@ -1693,8 +1693,20 @@ namespace ScreenLine
             copied.BorderThickness = new Thickness(1);
             copied.CornerRadius = new CornerRadius(12);
             copied.Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.16 };
-            copied.Child = new TextBlock { Text = "✓ 已复制", FontSize = 12, FontWeight = FontWeights.SemiBold,
-                Foreground = LightTheme.Brush("#2B5694"), TextAlignment = TextAlignment.Center };
+            var copiedRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            copiedRow.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M0.5,4 L3,6.5 L8,1"),
+                Width = 9, Height = 7.5, Stroke = LightTheme.Brush("#2B5694"), StrokeThickness = 1.65,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0)
+            });
+            copiedRow.Children.Add(new TextBlock
+            {
+                Text = "已复制", FontFamily = new FontFamily("Microsoft YaHei"), FontSize = 12, FontWeight = FontWeights.SemiBold,
+                Foreground = LightTheme.Brush("#2B5694"), VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 0, 0, 1)
+            });
+            copied.Child = copiedRow;
             copied.Opacity = 0;
             copied.IsHitTestVisible = false;
             Children.Add(copied);
